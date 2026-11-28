@@ -1,0 +1,57 @@
+{
+  "name": "foundation",
+  "version": "1.0.0",
+  "description": "Reusable full-stack foundation: React + Vite + Tailwind front end, Express + MongoDB API.",
+  "main": "back-end/server.js",
+  "scripts": {
+    "setup": "node back-end/scripts/setup.js",
+    "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "node --watch-path=back-end back-end/server.js",
+    "dev:web": "npm run dev --prefix front-end",
+    "start": "node back-end/server.js",
+    "build": "npm ci && npm ci --prefix front-end && npm run build --prefix front-end",
+    "test": "npm run test:api && npm run test --prefix front-end",
+    "test:api": "node --test --test-concurrency=1 \"back-end/tests/*.test.js\" \"back-end/modules/*/*.test.js\"",
+    "lint": "npm run typecheck && npm run lint --prefix front-end",
+    "set-role": "node back-end/scripts/set-role.js",
+    "create-super-admin": "node back-end/scripts/create-super-admin.js",
+    "backup": "node back-end/scripts/backup.js",
+    "restore-backup": "node back-end/scripts/restore-backup.js",
+    "audit:deps": "npm audit --omit=dev && npm audit --omit=dev --prefix front-end",
+    "migrate": "node back-end/scripts/migrate.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.4",
+    "helmet": "^8.3.0",
+    "jose": "^6.2.17",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.7.4",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.0",
+    "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "concurrently": "^10.0.7",
+    "mongodb-memory-server": "^11.3.0",
+    "supertest": "^7.3.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}

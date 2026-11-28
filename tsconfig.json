@@ -1,0 +1,19 @@
+{
+    // Gradual TypeScript: nothing is compiled or rewritten. `npm run typecheck` checks every
+    // JavaScript file that opts in with `// @ts-check` (types come from JSDoc). New back-end
+    // files should opt in; existing files can be migrated one at a time. See ARCHITECTURE.md.
+    "compilerOptions": {
+        "target": "ES2023",
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "allowJs": true,
+        "checkJs": false,
+        "noEmit": true,
+        "strict": true,
+        "skipLibCheck": true,
+        "resolveJsonModule": true,
+        "types": ["node"]
+    },
+    "include": ["shared/**/*.js", "back-end/**/*.js"],
+    "exclude": ["node_modules", "front-end", "back-end/tests", "back-end/**/*.test.js"]
+}

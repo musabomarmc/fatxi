@@ -1,0 +1,599 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/*
+ * ─── Design tokens ────────────────────────────────────────────────────────────
+ * Every color in the UI comes from a semantic token below. Components never use
+ * raw palette colors (bg-zinc-900 etc.), so a theme, accent or contrast change is
+ * a token change only. Mapped into Tailwind as bg-surface, text-fg-muted, …
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    /* Pre-paint default = the Fatxi brand accent (shared/preferences.js → "fatxi": neon blue). */
+    --accent-h: 266;
+    --accent-c: 0.22;
+
+    /*
+     * Fixed brand colours sampled from the Fatxi Store neon logo (never follow the accent preference):
+     * a deep night navy with glowing cyan, royal blue, violet and magenta.
+     * (Older names kept so every screen follows: green → royal blue, lime → cyan highlight.)
+     */
+    --brand-night: #050817; /* the logo's background */
+    --brand-deeper: #070c26;
+    --brand-deep: #0d1550; /* "FATXI" lettering */
+    --brand-navy: #0a1033;
+    --brand-blue: #2f5bff; /* cart / royal blue */
+    --brand-green: #2f5bff; /* (legacy name) primary brand colour */
+    --brand-cyan: #1fc8ff; /* bags, leaves, glow */
+    --brand-lime: #1fc8ff; /* (legacy name) highlight */
+    --brand-violet: #8e2df5; /* "STORE" pill */
+    --brand-magenta: #d33cf0; /* swoosh */
+
+    /* Chart series (validated for colour-blind separation and contrast, light + dark). */
+    --chart-1: #3d4dff; /* sales — brand blue */
+    --chart-2: #0ea5d9; /* money received — cyan */
+    --chart-3: #eb6834; /* credit / debt */
+    /* Dashboard categorical series, fixed order (validated: CVD-separated, inside the lightness band). */
+    --viz-1: #3d4dff;
+    --viz-2: #eb6834;
+    --viz-3: #0ea5d9;
+    --viz-4: #eda100;
+    --viz-5: #d33cf0;
+    --viz-6: #1baf7a;
+
+    --canvas: oklch(0.972 0.012 275);
+    --surface: oklch(1 0 0);
+    --surface-2: oklch(0.966 0.01 275);
+    --surface-3: oklch(0.935 0.014 275);
+    --elevated: oklch(1 0 0);
+    --line: oklch(0.91 0.014 275);
+    --line-strong: oklch(0.85 0.02 275);
+    --fg: oklch(0.21 0.035 272);
+    --fg-muted: oklch(0.46 0.03 272);
+    --fg-subtle: oklch(0.59 0.025 272);
+
+    --accent: oklch(0.54 var(--accent-c) var(--accent-h));
+    --accent-hover: oklch(0.49 var(--accent-c) var(--accent-h));
+    --accent-fg: oklch(0.99 0 0);
+    --accent-soft: oklch(0.95 calc(var(--accent-c) * 0.25) var(--accent-h));
+    --accent-ink: oklch(0.47 var(--accent-c) var(--accent-h));
+
+    --success: oklch(0.56 0.15 150);
+    --success-soft: oklch(0.95 0.04 150);
+    --warning: oklch(0.6 0.14 70);
+    --warning-soft: oklch(0.96 0.05 85);
+    --danger: oklch(0.55 0.2 25);
+    --danger-soft: oklch(0.95 0.03 25);
+    /* Blue = information / processing; purple = special, analytics, store credit. */
+    --info: oklch(0.55 0.16 255);
+    --info-soft: oklch(0.95 0.03 255);
+    --special: oklch(0.53 0.19 295);
+    --special-soft: oklch(0.95 0.035 300);
+
+    --shadow-color: 240 10% 10%;
+    --ring: oklch(0.6 var(--accent-c) var(--accent-h) / 0.55);
+
+    /* Chart roles (dataviz palette: fixed, never follow the app accent) */
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --status-critical: #d03b3b;
+    --status-good: #0ca30c;
+
+    color-scheme: light;
+}
+
+.dark {
+    --chart-1: #7b86ff;
+    --chart-2: #3fc8f2;
+    --chart-3: #d95926;
+    --viz-1: #6f7bff;
+    --viz-2: #d95926;
+    --viz-3: #199ec9;
+    --viz-4: #c98500;
+    --viz-5: #c64fe0;
+    --viz-6: #199e70;
+    --canvas: oklch(0.14 0.03 272);
+    --surface: oklch(0.18 0.035 272);
+    --surface-2: oklch(0.215 0.04 272);
+    --surface-3: oklch(0.26 0.045 272);
+    --elevated: oklch(0.215 0.04 272);
+    --line: oklch(0.27 0.04 272);
+    --line-strong: oklch(0.35 0.045 272);
+    --fg: oklch(0.965 0.008 272);
+    --fg-muted: oklch(0.76 0.03 272);
+    --fg-subtle: oklch(0.62 0.03 272);
+
+    --accent: oklch(0.7 calc(var(--accent-c) * 0.85) var(--accent-h));
+    --accent-hover: oklch(0.76 calc(var(--accent-c) * 0.85) var(--accent-h));
+    --accent-fg: oklch(0.17 0.02 var(--accent-h));
+    --accent-soft: oklch(0.3 calc(var(--accent-c) * 0.35) var(--accent-h));
+    --accent-ink: oklch(0.8 calc(var(--accent-c) * 0.7) var(--accent-h));
+
+    --success: oklch(0.74 0.15 150);
+    --success-soft: oklch(0.3 0.06 150);
+    --warning: oklch(0.8 0.14 80);
+    --warning-soft: oklch(0.32 0.06 75);
+    --danger: oklch(0.7 0.18 25);
+    --danger-soft: oklch(0.31 0.07 25);
+    --info: oklch(0.74 0.13 250);
+    --info-soft: oklch(0.3 0.06 255);
+    --special: oklch(0.74 0.15 300);
+    --special-soft: oklch(0.31 0.07 300);
+
+    --shadow-color: 240 30% 2%;
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --status-critical: #d03b3b;
+    --status-good: #0ca30c;
+
+    color-scheme: dark;
+}
+
+/*
+ * Night-navy brand surface (sidebar, mobile drawer, sign-in hero, home banner) — the logo's own
+ * background. It redefines the semantic tokens locally, so every component inside renders
+ * light-on-navy in both themes without special cases. Cyan is the highlight, like the logo's glow.
+ */
+.brand-panel {
+    --canvas: oklch(0.17 0.065 272);
+    --surface: oklch(0.25 0.08 272);
+    --surface-2: oklch(0.23 0.075 272);
+    --surface-3: oklch(0.29 0.085 272);
+    --elevated: oklch(0.23 0.075 272);
+    --line: oklch(0.29 0.07 272);
+    --line-strong: oklch(0.37 0.08 272);
+    --fg: oklch(0.985 0.008 260);
+    --fg-muted: oklch(0.84 0.04 262);
+    --fg-subtle: oklch(0.7 0.06 264);
+    --accent: oklch(0.8 0.14 222);
+    --accent-hover: oklch(0.86 0.13 222);
+    --accent-fg: oklch(0.2 0.07 272);
+    --accent-ink: oklch(0.84 0.13 222);
+    --ring: oklch(0.8 0.14 222 / 0.6);
+    color-scheme: dark;
+    background-color: var(--canvas);
+    color: var(--fg);
+}
+.dark .brand-panel {
+    --canvas: oklch(0.13 0.05 272);
+    --surface: oklch(0.2 0.065 272);
+    --surface-2: oklch(0.18 0.06 272);
+    --line: oklch(0.25 0.06 272);
+    --line-strong: oklch(0.33 0.07 272);
+}
+/* The Fatxi accent in light mode is pinned to the logo's royal blue (white text stays readable). */
+:root[data-accent="fatxi"]:not(.dark) {
+    --accent: oklch(0.52 0.235 268);
+    --accent-hover: oklch(0.46 0.23 270);
+    --accent-ink: oklch(0.47 0.22 270);
+    --accent-soft: oklch(0.95 0.03 270);
+    --ring: oklch(0.58 0.22 268 / 0.45);
+}
+
+/* Wordmark: royal blue on light backgrounds (as in the logo), white on dark and navy ones. */
+.wordmark { color: #1b3fd8; } /* the logo's royal blue */
+.dark .wordmark,
+.brand-panel .wordmark { color: #fff; }
+
+/* Accent hue/chroma (--accent-h / --accent-c) are set at runtime from shared/preferences.js;
+   the values in :root above are only the pre-hydration default. Lightness comes from the theme. */
+
+/* Higher contrast: stronger text and borders. */
+[data-contrast="more"] {
+    --fg-muted: oklch(0.32 0.01 270);
+    --fg-subtle: oklch(0.4 0.01 270);
+    --line: oklch(0.75 0.01 270);
+    --line-strong: oklch(0.6 0.01 270);
+}
+.dark[data-contrast="more"] {
+    --fg-muted: oklch(0.88 0.005 270);
+    --fg-subtle: oklch(0.8 0.005 270);
+    --line: oklch(0.5 0.01 270);
+    --line-strong: oklch(0.62 0.01 270);
+}
+
+/* Font scale — everything is rem-based, so this scales the whole interface. */
+html { font-size: 15px; }
+html[data-font-scale="sm"] { font-size: 14px; }
+html[data-font-scale="lg"] { font-size: 17px; }
+
+/* Compact density tightens Tailwind's spacing scale globally. */
+html[data-density="compact"] { --spacing: 0.215rem; }
+
+@theme inline {
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, monospace;
+
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-elevated: var(--elevated);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-fg: var(--fg);
+    --color-fg-muted: var(--fg-muted);
+    --color-fg-subtle: var(--fg-subtle);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-fg: var(--accent-fg);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-ink: var(--accent-ink);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --color-special: var(--special);
+    --color-special-soft: var(--special-soft);
+    --color-ring: var(--ring);
+
+    --shadow-xs: 0 1px 2px hsl(var(--shadow-color) / 0.06);
+    --shadow-card: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 2px 8px -2px hsl(var(--shadow-color) / 0.06);
+    --shadow-pop: 0 12px 32px -8px hsl(var(--shadow-color) / 0.22), 0 4px 10px -4px hsl(var(--shadow-color) / 0.12);
+    --shadow-glow: 0 0 0 1px oklch(from var(--accent) l c h / 0.4), 0 8px 24px -6px oklch(from var(--accent) l c h / 0.45);
+
+    --radius-card: 1rem;
+
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+    --animate-shimmer: shimmer 1.6s linear infinite;
+    --animate-ping-soft: ping-soft 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    --animate-rise: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    --animate-float: float 4s ease-in-out infinite;
+}
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+@keyframes sheen {
+    from { transform: translateX(-120%) skewX(-20deg); }
+    to { transform: translateX(220%) skewX(-20deg); }
+}
+
+@keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+}
+@keyframes ping-soft {
+    0% { transform: scale(1); opacity: 0.55; }
+    75%, 100% { transform: scale(2.2); opacity: 0; }
+}
+
+@layer base {
+    /* Tailwind v4 defaults borders to currentColor; default to the hairline token instead. */
+    *,
+    ::before,
+    ::after {
+        border-color: var(--line);
+    }
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        scroll-behavior: smooth;
+    }
+    body {
+        /* A soft, fixed wash of the brand colours behind every page. */
+        background:
+            radial-gradient(900px 560px at 100% -10%, oklch(from var(--brand-blue) l c h / 0.11), transparent 70%),
+            radial-gradient(760px 520px at -6% 28%, oklch(from var(--brand-cyan) l c h / 0.08), transparent 70%),
+            radial-gradient(760px 520px at 62% 112%, oklch(from var(--brand-violet) l c h / 0.08), transparent 70%),
+            var(--canvas);
+        background-attachment: fixed;
+        color: var(--fg);
+        font-family: var(--font-sans);
+        font-feature-settings: "cv11", "ss01";
+        /* clip (not hidden): hidden would turn <body> into a scroll box, and when a dialog freezes the
+           page the sticky sidebar would stick to the top of the document instead of the screen. */
+        overflow-x: clip;
+    }
+    ::selection { background: oklch(from var(--accent) l c h / 0.25); }
+    :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-radius: 6px;
+    }
+    [data-underline="true"] main a:not([data-no-underline]) { text-decoration: underline; text-underline-offset: 3px; }
+    button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+    input[type="time"]::-webkit-calendar-picker-indicator { filter: var(--picker-filter, none); }
+    .dark input[type="time"] { --picker-filter: invert(1); }
+    dialog { color: inherit; }
+    dialog::backdrop { background: transparent; }
+}
+
+@layer components {
+    .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+    }
+    .skeleton {
+        background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+        background-size: 400% 100%;
+        animation: var(--animate-shimmer);
+        border-radius: 0.5rem;
+    }
+    .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+    .no-scrollbar { scrollbar-width: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /*
+     * Grids that fit as many columns as there is room for, instead of a fixed count. The minimum width
+     * is in rem, so cards get wider by themselves for longer labels (Somali) and the large text size.
+     */
+    .fit-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fit-min, 9.5rem)), 1fr));
+    }
+    @media (min-width: 640px) { .fit-stats { --fit-min: 12.5rem; } }
+    .fit-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fit-min, 19rem)), 1fr));
+    }
+    .fit-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fit-min, 9.5rem)), 1fr));
+    }
+
+    /* Colour families for tiles, bars and glows: --tone (light end) → --tone-2 (deep end). */
+    .tone-neutral { --tone: oklch(0.66 0.02 270); --tone-2: oklch(0.48 0.025 270); }
+    .tone-accent { --tone: oklch(0.72 0.15 232); --tone-2: oklch(0.5 0.24 268); }
+    /* The brand's own glow: cyan → blue → violet. */
+    .tone-brand { --tone: oklch(0.74 0.15 225); --tone-2: oklch(0.52 0.25 290); }
+    .tone-success { --tone: oklch(0.72 0.16 160); --tone-2: oklch(0.52 0.14 158); }
+    .tone-warning { --tone: oklch(0.8 0.15 78); --tone-2: oklch(0.64 0.18 50); }
+    .tone-danger { --tone: oklch(0.69 0.19 22); --tone-2: oklch(0.53 0.21 25); }
+    .tone-info { --tone: oklch(0.69 0.14 240); --tone-2: oklch(0.5 0.17 262); }
+    .tone-purple { --tone: oklch(0.68 0.17 305); --tone-2: oklch(0.5 0.2 290); }
+    .tone-tile {
+        background: linear-gradient(135deg, var(--tone), var(--tone-2));
+        color: #fff;
+        box-shadow: 0 8px 18px -8px var(--tone-2), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    }
+
+    /* A light sweep across primary buttons on hover. */
+    .sheen { overflow: hidden; isolation: isolate; }
+    .sheen::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 40%;
+        background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+        transform: translateX(-120%) skewX(-20deg);
+        pointer-events: none;
+        z-index: -1;
+    }
+    .sheen:hover::after { animation: sheen 0.75s ease-out; }
+}
+
+/* ─── Technology motion: grid, scanning beam, drifting glow, data pulse, staggered entrances ─────
+ * Used by profile heroes and invoice boxes. All motion is decorative and is switched off by the
+ * reduced-motion rules below (OS setting or the in-app "Reduced" choice).
+ */
+@keyframes tech-scan {
+    0% { transform: translateX(-100%); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes tech-drift {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(18px, -12px) scale(1.08); }
+    66% { transform: translate(-14px, 10px) scale(0.95); }
+}
+@keyframes tech-grid-move {
+    from { background-position: 0 0, 0 0; }
+    to { background-position: 28px 28px, 28px 28px; }
+}
+@keyframes tech-dash {
+    to { stroke-dashoffset: -40; }
+}
+@keyframes tech-bar {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+@keyframes tech-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+@keyframes tech-float-up {
+    0% { transform: translateY(30px) rotate(-8deg) scale(0.9); opacity: 0; }
+    20% { opacity: 0.55; }
+    80% { opacity: 0.4; }
+    100% { transform: translateY(-150px) rotate(10deg) scale(1.05); opacity: 0; }
+}
+@keyframes tech-ring {
+    from { transform: scale(0.55); opacity: 0.55; }
+    to { transform: scale(1.7); opacity: 0; }
+}
+@keyframes tech-eq {
+    0%, 100% { transform: scaleY(0.35); }
+    50% { transform: scaleY(1); }
+}
+@keyframes tech-draw {
+    0% { stroke-dashoffset: 600; }
+    60%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes tech-step {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+@keyframes side-beam {
+    0% { transform: translateY(-160px); opacity: 0; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { transform: translateY(100vh); opacity: 0; }
+}
+@keyframes side-twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(0.7); }
+    50% { opacity: 0.9; transform: scale(1.2); }
+}
+@keyframes brand-flow {
+    from { background-position: 0% 0; }
+    to { background-position: 200% 0; }
+}
+@keyframes side-active-glow {
+    0%, 100% { filter: saturate(1) brightness(1); }
+    50% { filter: saturate(1.15) brightness(1.08); }
+}
+
+@layer components {
+    /* A slowly moving hairline grid (sits under the content). */
+    .tech-grid {
+        background-image:
+            linear-gradient(to right, oklch(from var(--tone, var(--accent)) l c h / 0.14) 1px, transparent 1px),
+            linear-gradient(to bottom, oklch(from var(--tone, var(--accent)) l c h / 0.14) 1px, transparent 1px);
+        background-size: 28px 28px;
+        animation: tech-grid-move 6s linear infinite;
+        mask-image: radial-gradient(ellipse at 70% 30%, #000 20%, transparent 75%);
+    }
+    /* A beam of light sweeping across, every few seconds. */
+    .tech-scan {
+        background: linear-gradient(90deg, transparent, oklch(from var(--tone, var(--accent)) l c h / 0.22), transparent);
+        width: 45%;
+        animation: tech-scan 5.5s ease-in-out infinite;
+    }
+    .tech-orb { animation: tech-drift 12s ease-in-out infinite; filter: blur(40px); }
+    .tech-orb-slow { animation: tech-drift 18s ease-in-out infinite reverse; filter: blur(46px); }
+    .tech-dash { stroke-dasharray: 6 8; animation: tech-dash 1.6s linear infinite; }
+    .tech-bar { transform-origin: left; animation: tech-bar 1s var(--ease-out-expo) both; }
+    [dir="rtl"] .tech-bar { transform-origin: right; }
+    .tech-blink { animation: tech-blink 1.8s ease-in-out infinite; }
+
+    /* Lift a whole box (wrapper and everything inside it, so overlays keep their order). */
+    .tech-lift { transition: transform 0.25s var(--ease-out-expo); }
+    .tech-lift:hover, .tech-lift:focus-within { transform: translateY(-3px); }
+    /* A light beam crossing a box on hover (put inside an overflow-hidden card). */
+    .tech-sheen {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(115deg, transparent 35%, oklch(from var(--tone, var(--accent)) l c h / 0.14) 50%, transparent 65%);
+        transform: translateX(-100%);
+        transition: transform 0.8s var(--ease-out-expo);
+    }
+    .group:hover .tech-sheen { transform: translateX(100%); }
+
+    /* Shopping motion (customer pages): icons drifting up and rings pulsing out. */
+    .tech-float { animation: tech-float-up 7s ease-in-out infinite both; }
+    .tech-ring { animation: tech-ring 3.2s ease-out infinite; }
+    /* Finance motion: chart bars breathing and a trend line drawing itself. */
+    .tech-eq { transform-origin: bottom; animation: tech-eq 2.6s ease-in-out infinite; }
+    .tech-draw { stroke-dasharray: 600; animation: tech-draw 5s ease-out infinite; }
+    .tech-step { transform-origin: left; animation: tech-step 0.9s var(--ease-out-expo) both; }
+    [dir="rtl"] .tech-step { transform-origin: right; }
+
+    /* Sidebar motion (night navy, logo colours). */
+    .side-grid {
+        background-image:
+            linear-gradient(to right, oklch(from var(--brand-cyan) l c h / 0.07) 1px, transparent 1px),
+            linear-gradient(to bottom, oklch(from var(--brand-cyan) l c h / 0.07) 1px, transparent 1px);
+        background-size: 26px 26px;
+        animation: tech-grid-move 9s linear infinite;
+        mask-image: linear-gradient(180deg, #000 0%, transparent 38%, transparent 62%, #000 100%);
+    }
+    .side-beam {
+        background: linear-gradient(180deg, transparent, oklch(from var(--brand-cyan) l c h / 0.10), transparent);
+        animation: side-beam 9s ease-in-out infinite;
+    }
+    .side-star { animation: side-twinkle 3.2s ease-in-out infinite; box-shadow: 0 0 6px var(--brand-cyan); }
+    .side-active { animation: side-active-glow 3.5s ease-in-out infinite; }
+
+    /* Children rise in one after another (cap at 12 so long lists don't wait). */
+    .stagger > * { animation: var(--animate-rise); }
+    .stagger > *:nth-child(1) { animation-delay: 0ms; }
+    .stagger > *:nth-child(2) { animation-delay: 45ms; }
+    .stagger > *:nth-child(3) { animation-delay: 90ms; }
+    .stagger > *:nth-child(4) { animation-delay: 135ms; }
+    .stagger > *:nth-child(5) { animation-delay: 180ms; }
+    .stagger > *:nth-child(6) { animation-delay: 225ms; }
+    .stagger > *:nth-child(7) { animation-delay: 270ms; }
+    .stagger > *:nth-child(8) { animation-delay: 315ms; }
+    .stagger > *:nth-child(n + 9) { animation-delay: 360ms; }
+
+    /* An invoice box: lifts, its border lights up in its colour, and a beam crosses on hover. */
+    .tech-card { position: relative; isolation: isolate; overflow: hidden; transition: transform 0.25s var(--ease-out-expo), box-shadow 0.25s, border-color 0.25s; }
+    .tech-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(115deg, transparent 35%, oklch(from var(--tone, var(--accent)) l c h / 0.13) 50%, transparent 65%);
+        transform: translateX(-100%);
+        transition: transform 0.8s var(--ease-out-expo);
+    }
+    .group:hover .tech-card,
+    .tech-card:hover { transform: translateY(-3px); border-color: oklch(from var(--tone, var(--accent)) l c h / 0.5); box-shadow: 0 14px 30px -14px oklch(from var(--tone-2, var(--accent)) l c h / 0.45); }
+    .group:hover .tech-card::before,
+    .tech-card:hover::before { transform: translateX(100%); }
+}
+
+/* Reduced motion: the OS setting, or the user's in-app "Reduced" choice. "Full" overrides the OS. */
+@media (prefers-reduced-motion: reduce) {
+    html:not([data-motion="full"]) *,
+    html:not([data-motion="full"]) *::before,
+    html:not([data-motion="full"]) *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+/* Smooth color change when switching theme (class added briefly by PreferencesProvider). */
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, fill 0.3s ease !important;
+}
+
+@media (forced-colors: active) {
+    .card { border: 1px solid CanvasText; }
+}
+
+/* Printing invoices, receipts, statements and reports: only the document, on white paper. */
+@media print {
+    @page { margin: 12mm; }
+    html, body { background: #fff !important; background-image: none !important; }
+    :root, .dark { color-scheme: light; }
+    .card { box-shadow: none !important; }
+    a[href]::after { content: none !important; }
+}
+
+/* Dashboard printed as PDF: sections that animate in on scroll must be visible on paper. */
+@media print {
+    .dash-root * {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+    .dash-root .sticky {
+        position: static;
+    }
+}
