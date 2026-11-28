@@ -77,27 +77,6 @@ export function StockBreakdown({ product }) {
     );
 }
 
-/** The conversion chain as text: "1 Big Carton = 4 Carton = 96 Piece". */
-export function PackagingChain({ levels }) {
-    const base = levels[0];
-    return (
-        <ul className="space-y-1.5 text-sm">
-            {[...levels].reverse().map((l) => (
-                <li key={l.id ?? l.levelName} className="flex flex-wrap items-center gap-x-2">
-                    <span className="font-medium text-fg">1 {l.levelName}</span>
-                    {l.levelOrder > 0 && (
-                        <span className="text-fg-muted">
-                            = {l.conversionQuantity} {l.levelQuantityName}
-                            {l.levelOrder > 1 && ` = ${l.conversionToBaseUnit} ${base.levelName}`}
-                        </span>
-                    )}
-                    {l.levelOrder === 0 && <Badge>{tx("Base unit — stock is counted in")} {l.levelName}</Badge>}
-                </li>
-            ))}
-        </ul>
-    );
-}
-
 /* Packaging editor (create / edit) ───────────────────────────────────────────────────── */
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];

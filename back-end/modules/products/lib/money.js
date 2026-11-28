@@ -10,6 +10,8 @@
  * Rounding is half away from zero at the stated scale.
  */
 
+import { badRequest } from "../../../utils/AppError.js";
+
 export const COST_SCALE = 10_000;
 export const COST_DECIMALS = 4;
 
@@ -40,6 +42,20 @@ export function toScaled(value, decimals) {
 export const fromScaled = (scaled, decimals) => Number((scaled / 10 ** decimals).toFixed(decimals));
 
 export const priceToMinor = (/** @type {number|string} */ v) => toScaled(v, PRICE_DECIMALS);
+
+/**
+ * A price typed into a form → minor units. An invalid value becomes a 400 error on that form field.
+ * By default an empty value counts as 0; pass { emptyIsZero: false } when the amount is required.
+ * @param {unknown} value @param {string} field @param {{ emptyIsZero?: boolean }} [options]
+ */
+export function priceInput(value, field, { emptyIsZero = true } = {}) {
+    try {
+        return priceToMinor(/** @type {number|string} */ (emptyIsZero ? (value ?? 0) : value));
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw badRequest(message, { fields: { [field]: message } });
+    }
+}
 export const priceFromMinor = (/** @type {number} */ v) => fromScaled(v ?? 0, PRICE_DECIMALS);
 export const costToUnits = (/** @type {number|string} */ v) => toScaled(v, COST_DECIMALS);
 export const costFromUnits = (/** @type {number} */ v) => fromScaled(v ?? 0, COST_DECIMALS);

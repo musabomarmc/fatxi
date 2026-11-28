@@ -24,7 +24,6 @@ import { logger } from "../utils/logger.js";
 const { EJSON } = mongoose.mongo.BSON;
 const FORMAT_VERSION = 1;
 const NAME_RE = /^fatxi-backup-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-(manual|automatic|before-restore)\.ndjson\.gz$/;
-export const KINDS = ["manual", "automatic", "before-restore"];
 
 export const backupDir = () => path.resolve(env.backup.dir);
 const uploadRoot = () => path.resolve(env.uploadDir);

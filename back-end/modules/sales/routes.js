@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { can } from "../../config/permissions.js";
 import { requireAuth, requireRecentAuth } from "../../middleware/auth.js";
-import { fields, validate } from "../../middleware/validate.js";
+import { fields, idParam, optionalId, paginationQuery, validate } from "../../middleware/validate.js";
 import { AppError, notFound } from "../../utils/AppError.js";
 import { audit } from "../../services/audit.service.js";
 import { allow, assertCan } from "../products/services/authz.js";
@@ -30,9 +30,7 @@ import { toCustomer, toPayment, toSale } from "./services/serializers.js";
  * the employee's CURRENT permissions on the server. The operator is always req.user.
  */
 
-const pageQuery = { page: z.coerce.number().int().min(1).max(10_000).default(1), limit: z.coerce.number().int().min(5).max(200).default(25) };
-const idParam = z.object({ id: fields.objectId });
-const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
+const pageQuery = paginationQuery();
 /** An id, or nothing (null / "" / missing) — e.g. a walk-in sale without a customer. */
 const idOrNone = z.union([fields.objectId, z.literal(""), z.null()]).optional().transform((v) => v || undefined);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional().or(z.literal("").transform(() => undefined));

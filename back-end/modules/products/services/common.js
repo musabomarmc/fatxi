@@ -4,7 +4,7 @@ import { Activity, Counter, ProductSettings, Warehouse } from "../models/invento
 
 export const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
 
-export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export { escapeRegex } from "../../../utils/strings.js";
 
 /** Name snapshot stored on records, so history stays readable even if the account is renamed or deleted. */
 export const displayName = (user) => `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "Unknown";

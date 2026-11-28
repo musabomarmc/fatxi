@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils.js";
 import { AccountBadge } from "./CustomerManage.jsx";
 import { StatusBadge } from "./components.jsx";
 import { useMoney, useT } from "./shared.js";
+import { initials } from "../../lib/format.js";
 
 /**
  * Customers page parts: the debt hero (night-navy brand panel with motion graphics) and the customer
@@ -23,14 +24,6 @@ const AVATAR = [
     "linear-gradient(135deg,#eda100,#eb6834)",
 ];
 const hash = (s) => [...(s ?? "")].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
-export const initials = (name) =>
-    (name ?? "?")
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase();
 
 export function Avatar({ name, className }) {
     return (

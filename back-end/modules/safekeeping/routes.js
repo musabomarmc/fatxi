@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRecentAuth } from "../../middleware/auth.js";
-import { fields, validate } from "../../middleware/validate.js";
+import { idParam, optionalId, paginationQuery, validate } from "../../middleware/validate.js";
 import { allow } from "../products/services/authz.js";
 import { ok } from "../products/services/common.js";
 import { can } from "../../config/permissions.js";
@@ -26,7 +26,7 @@ import {
     toSettings,
     toTx,
     updateOwner,
-} from "./service.js";
+} from "./services.js";
 
 /**
  * /api/safekeeping — Safekeeping funds. Sign-in required; every permission is checked here.
@@ -36,13 +36,11 @@ import {
 const router = Router();
 router.use(requireAuth);
 
-const idParam = z.object({ id: fields.objectId });
-const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional().or(z.literal("").transform(() => undefined));
 const amount = z.union([z.number().positive().finite(), z.string().trim().regex(/^\d+(\.\d+)?$/, "Enter a valid amount")]);
 const text = (max) => z.string().trim().max(max);
 const reason = z.string().trim().min(3, "Explain why").max(300);
-const pageQuery = { page: z.coerce.number().int().min(1).max(10_000).default(1), limit: z.coerce.number().int().min(5).max(200).default(25) };
+const pageQuery = paginationQuery();
 /** Middleware form of the step-up check, for use inside a handler. */
 const recentAuth = (req) => new Promise((resolve, reject) => requireRecentAuth(req, null, (err) => (err ? reject(err) : resolve())));
 

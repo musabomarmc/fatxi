@@ -3,13 +3,13 @@ import { z } from "zod";
 import { sendMail } from "../../config/mailer.js";
 import { optionalAuth, requireAuth, requirePermission } from "../../middleware/auth.js";
 import { limits } from "../../middleware/security.js";
-import { fields, validate } from "../../middleware/validate.js";
+import { fields, paginationQuery, validate } from "../../middleware/validate.js";
 import { audit } from "../../services/audit.service.js";
 import { emailLayout } from "../../services/email.templates.js";
 import { notifyLater } from "../../services/notification.service.js";
 import { notFound } from "../../utils/AppError.js";
 import { logger } from "../../utils/logger.js";
-import { SupportTicket, TICKET_CATEGORIES, TICKET_STATUSES } from "./ticket.model.js";
+import { SupportTicket, TICKET_CATEGORIES, TICKET_STATUSES } from "./models.js";
 
 // Module-owned configuration: read here, not in the core env schema.
 const SUPPORT_EMAIL = /^\S+@\S+\.\S+$/.test(process.env.SUPPORT_EMAIL ?? "") ? process.env.SUPPORT_EMAIL : null;
@@ -32,10 +32,7 @@ const ticketEmail = (t) => ({
 });
 
 const router = Router();
-const pageQuery = {
-    page: z.coerce.number().int().min(1).max(1000).default(1),
-    limit: z.coerce.number().int().min(5).max(100).default(10),
-};
+const pageQuery = paginationQuery({ defaultLimit: 10, maxLimit: 100, maxPage: 1000 });
 
 /** Contact form — open to visitors and signed-in users. Stored, and emailed to SUPPORT_EMAIL if set. */
 router.post(

@@ -1,6 +1,6 @@
 import { AppError, badRequest, notFound } from "../../../utils/AppError.js";
 import { audit } from "../../../services/audit.service.js";
-import { priceFromMinor, priceToMinor } from "../../products/lib/money.js";
+import { priceFromMinor, priceInput } from "../../products/lib/money.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../../products/services/common.js";
 import { Customer, LedgerEntry, Payment, Sale, WalletTransaction } from "../models.js";
 import { guardSystemCustomer } from "./system.js";
@@ -21,13 +21,6 @@ import { paymentStatus } from "./sales.service.js";
  * revenue is only ever counted from invoices.
  */
 
-const toMinor = (v, field) => {
-    try {
-        return priceToMinor(v);
-    } catch (err) {
-        throw badRequest(err.message, { fields: { [field]: err.message } });
-    }
-};
 
 /** Add to the wallet (inside the caller's transaction). Returns the transaction. */
 export async function addToWallet(req, customer, amount, session, refs = {}) {
@@ -64,7 +57,7 @@ const replay = async (req, key) => (key ? WalletTransaction.findOne({ actor: req
  * With nothing owed it is a DEPOSIT: a receipt (so the cash register sees it), never a sale.
  */
 export async function depositToWallet(req, customerId, input) {
-    const amount = toMinor(input.amount, "amount");
+    const amount = priceInput(input.amount, "amount", { emptyIsZero: false });
     if (amount <= 0) throw badRequest("Enter the amount received", { fields: { amount: "Must be more than 0" } });
     const prior = await replay(req, input.idempotencyKey);
     if (prior) return { transaction: prior, replayed: true };
@@ -111,8 +104,8 @@ export async function depositToWallet(req, customerId, input) {
 /** Use wallet money on open invoices (chosen ones, or oldest first). Partial use is fine. */
 export async function payFromWallet(req, customerId, input) {
     const customer = await loadCustomer(customerId);
-    const requested = (input.allocations ?? []).map((a, i) => ({ saleId: String(a.saleId), amount: toMinor(a.amount, `allocations.${i}.amount`) })).filter((a) => a.amount > 0);
-    const limit = input.amount !== undefined && input.amount !== null && input.amount !== "" ? toMinor(input.amount, "amount") : null;
+    const requested = (input.allocations ?? []).map((a, i) => ({ saleId: String(a.saleId), amount: priceInput(a.amount, `allocations.${i}.amount`, { emptyIsZero: false }) })).filter((a) => a.amount > 0);
+    const limit = input.amount !== undefined && input.amount !== null && input.amount !== "" ? priceInput(input.amount, "amount", { emptyIsZero: false }) : null;
     const result = await inTransaction(async (session) => {
         const fresh = await Customer.findById(customer._id).session(session).lean();
         const open = await Sale.find({ customer: fresh._id, balanceDue: { $gt: 0 } }).sort({ createdAt: 1, _id: 1 }).session(session).lean();
@@ -162,7 +155,7 @@ export async function payFromWallet(req, customerId, input) {
 
 /** Give unused wallet money back to the customer (cash or another method). */
 export async function refundFromWallet(req, customerId, input) {
-    const amount = toMinor(input.amount, "amount");
+    const amount = priceInput(input.amount, "amount", { emptyIsZero: false });
     if (amount <= 0) throw badRequest("Enter the amount to refund", { fields: { amount: "Must be more than 0" } });
     if (String(input.reason ?? "").trim().length < 3) throw badRequest("Give a reason", { fields: { reason: "Required" } });
     const prior = await replay(req, input.idempotencyKey);
@@ -182,7 +175,7 @@ export async function refundFromWallet(req, customerId, input) {
 export async function adjustWallet(req, customerId, input) {
     const raw = Number(input.amount);
     if (!Number.isFinite(raw) || raw === 0) throw badRequest("Enter the amount to add (+) or take (−)", { fields: { amount: "Not zero" } });
-    const amount = toMinor(Math.abs(raw), "amount");
+    const amount = priceInput(Math.abs(raw), "amount", { emptyIsZero: false });
     if (String(input.reason ?? "").trim().length < 3) throw badRequest("Give a reason", { fields: { reason: "Required" } });
     const customer = await loadCustomer(customerId);
     const tx = await inTransaction(async (session) => {

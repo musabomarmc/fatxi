@@ -1,6 +1,6 @@
 import { AppError, badRequest, conflict, notFound } from "../../../utils/AppError.js";
 import { audit } from "../../../services/audit.service.js";
-import { priceFromMinor, priceToMinor } from "../../products/lib/money.js";
+import { priceFromMinor, priceInput } from "../../products/lib/money.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../../products/services/common.js";
 import { Customer, LedgerEntry, Payment, Sale } from "../models.js";
 import { guardSystemCustomer, isWalkingCustomer } from "./system.js";
@@ -17,19 +17,12 @@ import { onPaymentInSession } from "./agreements.service.js";
  * The receipt, the invoice updates, the ledger entry and the customer's totals commit together.
  */
 
-const toMinor = (v, field) => {
-    try {
-        return priceToMinor(v);
-    } catch (err) {
-        throw badRequest(err.message, { fields: { [field]: err.message } });
-    }
-};
 
 /** @param {object} input { customerId, amount, method, paidAt?, reference?, notes?, allocations?: [{ saleId, amount }], idempotencyKey? } */
 export async function receivePayment(req, input) {
-    const amount = toMinor(input.amount, "amount");
+    const amount = priceInput(input.amount, "amount", { emptyIsZero: false });
     if (amount <= 0) throw badRequest("Enter the amount received", { fields: { amount: "Must be more than 0" } });
-    const requested = (input.allocations ?? []).map((a, i) => ({ saleId: String(a.saleId), amount: toMinor(a.amount, `allocations.${i}.amount`) })).filter((a) => a.amount > 0);
+    const requested = (input.allocations ?? []).map((a, i) => ({ saleId: String(a.saleId), amount: priceInput(a.amount, `allocations.${i}.amount`, { emptyIsZero: false }) })).filter((a) => a.amount > 0);
     if (requested.reduce((s, a) => s + a.amount, 0) > amount) throw badRequest("The invoice amounts add up to more than the amount received", { fields: { amount: "Less than the invoice amounts" } });
     const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
     if (paidAt.getTime() > Date.now() + 60_000) throw badRequest("The payment date can't be in the future", { fields: { paidAt: "In the future" } });

@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../middleware/auth.js";
-import { fields, validate } from "../../middleware/validate.js";
+import { fields, idParam, optionalId, paginationQuery, validate } from "../../middleware/validate.js";
 import { notFound } from "../../utils/AppError.js";
 import { allow } from "../products/services/authz.js";
 import { escapeRegex, ok } from "../products/services/common.js";
@@ -27,9 +27,7 @@ import {
 
 /** /api/expenses and /api/cash — sign-in required, permissions re-checked server-side. */
 
-const pageQuery = { page: z.coerce.number().int().min(1).max(10_000).default(1), limit: z.coerce.number().int().min(5).max(200).default(25) };
-const idParam = z.object({ id: fields.objectId });
-const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
+const pageQuery = paginationQuery();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional().or(z.literal("").transform(() => undefined));
 const amount = z.union([z.number().nonnegative().finite(), z.string().trim().regex(/^\d+(\.\d+)?$/, "Enter a valid amount")]);
 const text = (max) => z.string().trim().max(max);

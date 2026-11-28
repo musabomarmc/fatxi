@@ -5,19 +5,12 @@ import { Badge, Button, Card, TechBackdrop } from "../../components/ui/index.js"
 import { cn } from "../../lib/utils.js";
 import { StatusBadge } from "./components.jsx";
 import { useMoney, useT } from "./shared.js";
+import { initials } from "../../lib/format.js";
 
 /**
  * Supplier profile building blocks: the animated hero, purchase boxes and payment boxes.
  * Motion (grid, beam, glow, data line) is decorative and switches off with reduced motion.
  */
-
-const initials = (name = "") =>
-    name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() ?? "")
-        .join("") || "?";
 
 /* ─── Hero ──────────────────────────────────────────────────────────────────── */
 

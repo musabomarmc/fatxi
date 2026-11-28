@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, CalendarClock, Copy, FileText, PackageCheck, PackageOpen, Phone, Printer, Search, User, UserPlus, X } from "lucide-react";
+import { Calendar, CalendarClock, Copy, FileText, PackageCheck, PackageOpen, Phone, Printer, User, UserPlus, X } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
 import { invalidate, useAction, useApiQuery, useDebounce } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";
 import { useFormat } from "../../providers/PreferencesProvider.jsx";
 import { useToast } from "../../providers/ToastProvider.jsx";
-import { Alert, Badge, Button, Card, Dialog, Field, Input, Select, SettingRow, Spinner, Switch, Textarea, Segmented } from "../../components/ui/index.js";
+import { Alert, Badge, Button, Card, Dialog, Field, Input, Select, SettingRow, Switch, Textarea, Segmented } from "../../components/ui/index.js";
 import { APP } from "../../config/app.js";
 import { cn } from "../../lib/utils.js";
 import { STATUS_TONE, isoDay, newIdempotencyKey, r2, useMoney, useSalesSettings, useT } from "./shared.js";
@@ -175,136 +175,6 @@ export function CustomerFormDialog({ open, onClose, onSaved, customer, initial =
 }
 
 /* Customer picker (sales & payments) ─────────────────────────────────────────────────── */
-
-/**
- * Search customers by name or phone; if none match, "Create New Customer" opens the form prefilled
- * with what was typed and selects the new customer automatically.
- */
-export function CustomerPicker({ value, onChange, allowWalkIn = false, autoFocus = false }) {
-    const t = useT();
-    const money = useMoney();
-    const { can } = useAuth();
-    const [q, setQ] = useState("");
-    const [open, setOpen] = useState(false);
-    const [creating, setCreating] = useState(false);
-    const debounced = useDebounce(q.trim(), 250);
-    const { data, fetching } = useApiQuery(open && debounced.length >= 1 ? `/customers${qs({ search: debounced, limit: 8, sort: "recent" })}` : null, { staleMs: 5_000 });
-    const box = useRef(null);
-    useEffect(() => {
-        const close = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
-        document.addEventListener("mousedown", close);
-        return () => document.removeEventListener("mousedown", close);
-    }, []);
-    const looksLikePhone = /^[+\d\s()-]{3,}$/.test(q.trim());
-
-    if (value) {
-        return (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft/40 px-4 py-3">
-                <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
-                        {value.name}
-                        {value.isSystem && <Badge tone="info">{t("common.systemRecord")}</Badge>}
-                    </p>
-                    {value.isSystem && <p className="text-xs text-fg-muted">{t("quick.walkingDefault")}</p>}
-                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
-                        {value.phone && (
-                            <span className="inline-flex items-center gap-1">
-                                <Phone className="size-3" aria-hidden />
-                                {value.phone}
-                            </span>
-                        )}
-                        {value.debt > 0 && <Badge tone="danger">{t("picker.owes", { amount: money(value.debt) })}</Badge>}
-                        {value.storeCredit > 0 && <Badge tone="accent">{t("picker.credit", { amount: money(value.storeCredit) })}</Badge>}
-                    </p>
-                </div>
-                <Button size="sm" variant="ghost" leftIcon={X} onClick={() => onChange(null)}>
-                    {t("picker.change")}
-                </Button>
-            </div>
-        );
-    }
-
-    return (
-        <div ref={box} className="relative">
-            <Input
-                leftIcon={Search}
-                value={q}
-                onChange={(e) => {
-                    setQ(e.target.value);
-                    setOpen(true);
-                }}
-                onFocus={() => setOpen(true)}
-                placeholder={t("picker.placeholder")}
-                aria-label={t("picker.label")}
-                autoComplete="off"
-                autoFocus={autoFocus}
-            />
-            {open && (debounced.length >= 1 || can("customers:create")) && (
-                <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line bg-elevated shadow-pop">
-                    {debounced.length >= 1 && (
-                        <ul className="max-h-72 overflow-y-auto">
-                            {fetching && !data && (
-                                <li className="flex justify-center p-3">
-                                    <Spinner />
-                                </li>
-                            )}
-                            {data?.items.map((c) => (
-                                <li key={c.id}>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            onChange(c);
-                                            setQ("");
-                                            setOpen(false);
-                                        }}
-                                        className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-surface-2"
-                                    >
-                                        <span className="min-w-0">
-                                            <span className="block truncate text-sm font-medium text-fg">{c.name}</span>
-                                            <span className="block truncate text-xs text-fg-muted">{c.phone || "—"}</span>
-                                        </span>
-                                        {c.debt > 0 && <Badge tone="danger">{money(c.debt)}</Badge>}
-                                    </button>
-                                </li>
-                            ))}
-                            {data && !data.items.length && <li className="px-4 py-3 text-sm text-fg-muted">{t("common.noResults")}</li>}
-                        </ul>
-                    )}
-                    {can("customers:create") && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setCreating(true);
-                                setOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 border-t border-line bg-surface-2/60 px-4 py-3 text-left text-sm font-semibold text-accent-ink hover:bg-surface-2"
-                        >
-                            <UserPlus className="size-4" aria-hidden />
-                            {t("picker.createNew")}
-                            {q.trim() && <span className="truncate font-normal text-fg-muted">“{q.trim()}”</span>}
-                        </button>
-                    )}
-                </div>
-            )}
-            {allowWalkIn && <p className="mt-1.5 text-xs text-fg-subtle">{t("picker.walkIn")}</p>}
-            {creating && (
-                <CustomerFormDialog
-                    open
-                    onClose={() => setCreating(false)}
-                    initial={looksLikePhone ? { phone: q.trim() } : { name: q.trim() }}
-                    onSaved={(c) => {
-                        onChange(c);
-                        setQ("");
-                    }}
-                    onPickExisting={(c) => {
-                        onChange(c);
-                        setQ("");
-                    }}
-                />
-            )}
-        </div>
-    );
-}
 
 /* Receive payment ────────────────────────────────────────────────────────────────────── */
 

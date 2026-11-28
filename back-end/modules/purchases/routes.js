@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { can } from "../../config/permissions.js";
 import { requireAuth, requireRecentAuth } from "../../middleware/auth.js";
-import { fields, validate } from "../../middleware/validate.js";
+import { fields, idParam, optionalId, paginationQuery, validate } from "../../middleware/validate.js";
 import { AppError, notFound } from "../../utils/AppError.js";
 import { audit } from "../../services/audit.service.js";
 import { allow, assertCan } from "../products/services/authz.js";
@@ -29,9 +29,7 @@ import {
 
 /** /api/suppliers, /api/purchases, /api/supplier-payments — sign-in required, permissions re-checked server-side. */
 
-const pageQuery = { page: z.coerce.number().int().min(1).max(10_000).default(1), limit: z.coerce.number().int().min(5).max(200).default(25) };
-const idParam = z.object({ id: fields.objectId });
-const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
+const pageQuery = paginationQuery();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional().or(z.literal("").transform(() => undefined));
 const amount = z.union([z.number().nonnegative().finite(), z.string().trim().regex(/^\d+(\.\d+)?$/, "Enter a valid amount")]);
 const idempotencyKey = z.string().trim().regex(/^[\w-]{8,80}$/).optional();

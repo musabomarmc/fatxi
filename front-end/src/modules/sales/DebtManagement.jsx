@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { BellRing, CalendarCheck, CalendarClock, CalendarPlus, CalendarX2, HandCoins, Pencil, Trash2, UserRound } from "lucide-react";
+import { BellRing, CalendarCheck, CalendarClock, CalendarPlus, CalendarX2, HandCoins, Pencil, Trash2 } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { invalidate, useAction, useApiQuery } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";
 import { useFormat } from "../../providers/PreferencesProvider.jsx";
 import { useToast } from "../../providers/ToastProvider.jsx";
-import { Alert, Badge, Button, Card, CardBody, Dialog, EmptyState, Field, Input, Skeleton, Textarea } from "../../components/ui/index.js";
+import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, Skeleton, Textarea } from "../../components/ui/index.js";
 import { cn } from "../../lib/utils.js";
-import { AccountBadge } from "./CustomerManage.jsx";
 import { isoDay, useMoney, useT } from "./shared.js";
 
 /*
@@ -68,39 +67,6 @@ export function AgreementBanner({ agreement: a, onPay, onChange }) {
         >
             {[a.expectedAmount !== null ? `${t("debt.promised")}: ${money(a.expectedAmount)}` : null, a.notes].filter(Boolean).join(" · ")}
         </Alert>
-    );
-}
-
-/** Customer information and account status (Overview). */
-export function CustomerInfoCard({ customer: c }) {
-    const t = useT();
-    const fmt = useFormat();
-    const rows = [
-        [t("debt.name"), c.name],
-        [t("debt.phone"), c.phone || "—"],
-        [t("debt.address"), c.address || "—"],
-        [t("debt.customerSince"), `${fmt.date(c.createdAt)} · ${c.createdBy.name}`],
-    ];
-    return (
-        <Card className="mb-6">
-            <CardBody className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
-                        <UserRound className="size-4 text-fg-subtle" aria-hidden />
-                        {t("debt.customerInfo")}
-                    </h3>
-                    <AccountBadge customer={c} always />
-                </div>
-                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                    {rows.map(([k, v]) => (
-                        <div key={k}>
-                            <dt className="text-xs text-fg-subtle">{k}</dt>
-                            <dd className="text-fg">{v}</dd>
-                        </div>
-                    ))}
-                </dl>
-            </CardBody>
-        </Card>
     );
 }
 

@@ -1,20 +1,13 @@
 import mongoose from "mongoose";
 import { audit } from "../../services/audit.service.js";
 import { AppError, badRequest, conflict, notFound } from "../../utils/AppError.js";
-import { priceFromMinor, priceToMinor } from "../products/lib/money.js";
+import { priceFromMinor, priceInput } from "../products/lib/money.js";
 import { cleanName, normalizeName } from "../products/lib/names.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../products/services/common.js";
 import { CashEntry, CashSession, DEFAULT_CATEGORIES, Expense, ExpenseCategory } from "./models.js";
 
 const m = (v) => priceFromMinor(v ?? 0);
 const id = (v) => (v ? String(v._id ?? v) : null);
-export const toMinor = (v, field) => {
-    try {
-        return priceToMinor(v ?? 0);
-    } catch (err) {
-        throw badRequest(err.message, { fields: { [field]: err.message } });
-    }
-};
 
 /* ─── Categories ───────────────────────────────────────────────────────────────────────── */
 
@@ -59,7 +52,7 @@ export async function createExpense(req, input) {
         const prior = await Expense.findOne({ createdBy: req.user._id, idempotencyKey: input.idempotencyKey }).lean();
         if (prior) return { expense: prior, replayed: true };
     }
-    const amount = toMinor(input.amount, "amount");
+    const amount = priceInput(input.amount, "amount");
     if (amount <= 0) throw badRequest("Enter the amount", { fields: { amount: "Must be more than 0" } });
     const category = await ExpenseCategory.findById(input.categoryId).lean();
     if (!category || category.isArchived) throw badRequest("Choose a category", { fields: { categoryId: "Choose a category" } });
@@ -226,7 +219,7 @@ export const toSessionRow = (s) => ({
 });
 
 export async function openCashSession(req, { openingFloat, notes }) {
-    const float = toMinor(openingFloat, "openingFloat");
+    const float = priceInput(openingFloat, "openingFloat");
     await ensureCounter("cash-session");
     try {
         const s = await inTransaction(async (session) => {
@@ -246,7 +239,7 @@ export async function openCashSession(req, { openingFloat, notes }) {
 export async function addCashEntry(req, { direction, amount, reason }) {
     const s = await openSession();
     if (!s) throw new AppError(409, "NO_SESSION", "Open the cash drawer first.");
-    const value = toMinor(amount, "amount");
+    const value = priceInput(amount, "amount");
     if (value <= 0) throw badRequest("Enter the amount", { fields: { amount: "Must be more than 0" } });
     const e = await CashEntry.create({ session: s._id, direction, amount: value, reason, actor: req.user._id, actorName: displayName(req.user) });
     await audit(req, direction === "in" ? "cash.in" : "cash.out", { meta: { session: s.sessionNumber, amount: m(value), reason } });
@@ -254,7 +247,7 @@ export async function addCashEntry(req, { direction, amount, reason }) {
 }
 
 export async function closeCashSession(req, { countedCash, notes }) {
-    const counted = toMinor(countedCash, "countedCash");
+    const counted = priceInput(countedCash, "countedCash");
     const s = await openSession();
     if (!s) throw new AppError(409, "NO_SESSION", "The cash drawer is not open.");
     const closedAt = new Date();

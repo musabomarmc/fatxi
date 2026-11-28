@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { AppError, badRequest, conflict, notFound } from "../../../utils/AppError.js";
 import { audit } from "../../../services/audit.service.js";
 import { can } from "../../../config/permissions.js";
-import { COST_SCALE, PRICE_SCALE, priceToMinor, priceFromMinor } from "../../products/lib/money.js";
+import { COST_SCALE, PRICE_SCALE, priceFromMinor, priceInput } from "../../products/lib/money.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../../products/services/common.js";
 import { assertCan } from "../../products/services/authz.js";
 import { planOperation, prepareStockOut, removeStockInSession, returnSaleStockInSession } from "../../products/services/inventory.service.js";
@@ -48,13 +48,6 @@ export const pendingCostOf = (s) => {
 const revFilter = (s) => ({ _id: s._id, rev: s.rev ? s.rev : { $in: [0, null] } });
 const sold = (s) => Boolean(s.completedAt) || (s.stage ?? "completed") === "completed";
 
-const toMinor = (v, field) => {
-    try {
-        return priceToMinor(v ?? 0);
-    } catch (err) {
-        throw badRequest(err.message, { fields: { [field]: err.message } });
-    }
-};
 
 
 const reprefix = (err, prefix) => {
@@ -73,7 +66,7 @@ const reprefix = (err, prefix) => {
 async function settleInSession(req, sale, input, session, settings, { checkPurchase = true } = {}) {
     const due = sale.pendingAmount ?? 0;
     if (due <= 0) throw conflict("This invoice has nothing waiting to be paid or registered as debt.");
-    const paid = toMinor(input.amountPaid, "amountPaid");
+    const paid = priceInput(input.amountPaid, "amountPaid");
     const first = !sale.completedAt;
     const fresh = sale.customer ? await Customer.findById(sale.customer).session(session).lean() : null;
     const balanceBefore = fresh?.balance ?? 0;
@@ -229,7 +222,7 @@ async function priceNewLines(inputs, fieldOf) {
         });
         const unitPrice = plan.level.wholesalePrice;
         const gross = unitPrice * item.quantity;
-        const discount = toMinor(item.discount, `${fieldOf(index)}.discount`);
+        const discount = priceInput(item.discount, `${fieldOf(index)}.discount`);
         if (discount > gross) throw badRequest("A discount can't be more than the line amount", { fields: { [`${fieldOf(index)}.discount`]: "More than the line amount" } });
         out.push({ plan, item, index, unitPrice, discount, lineTotal: gross - discount });
     }
@@ -271,11 +264,11 @@ export async function createSale(req, input) {
 
     const plans = await priceNewLines(input.items.map((item, index) => ({ item, index })), (i) => `items.${i}`);
     const subtotal = plans.reduce((sum, p) => sum + p.lineTotal, 0);
-    const invoiceDiscount = toMinor(input.discount, "discount");
+    const invoiceDiscount = priceInput(input.discount, "discount");
     if (invoiceDiscount > subtotal) throw badRequest("The discount can't be more than the sale amount", { fields: { discount: "More than the sale amount" } });
     if (invoiceDiscount > 0 || plans.some((p) => p.discount > 0)) await assertCan(req, ["sales:discount"], { action: "sales.discount" });
     const total = subtotal - invoiceDiscount;
-    if (complete) toMinor(input.amountPaid, "amountPaid"); // validate early
+    if (complete) priceInput(input.amountPaid, "amountPaid"); // validate early
 
     let customer = null;
     if (input.customerId) {
@@ -461,7 +454,7 @@ export async function editSale(req, saleId, input) {
             continue;
         }
         const qty = k.item.quantity;
-        const discount = k.item.discount === undefined ? line.discount : toMinor(k.item.discount, `items.${k.index}.discount`);
+        const discount = k.item.discount === undefined ? line.discount : priceInput(k.item.discount, `items.${k.index}.discount`);
         if (qty === line.quantity && discount === line.discount) continue;
         if ((line.returnedQuantity ?? 0) > 0) throw badRequest(`${name} has returns, so it can't be changed. Use Return instead.`, { fields: { [`items.${k.index}`]: "Has returns" } });
         if (line.taken && qty < line.quantity) throw badRequest(`The customer already took ${line.quantity} × ${name}. Use Return to take some back.`, { fields: { [`items.${k.index}.quantity`]: `At least ${line.quantity}` } });
@@ -476,7 +469,7 @@ export async function editSale(req, saleId, input) {
         if (a.discount > 0) discountUp = true;
         summary.push(`Added ${a.item.quantity} × ${a.plan.product.productName} · ${a.plan.level.levelName}`);
     }
-    const invoiceDiscount = input.discount === undefined ? existing.discount : toMinor(input.discount, "discount");
+    const invoiceDiscount = input.discount === undefined ? existing.discount : priceInput(input.discount, "discount");
     if (invoiceDiscount > existing.discount) discountUp = true;
     if (invoiceDiscount !== existing.discount) summary.push(`Invoice discount ${priceFromMinor(existing.discount)} → ${priceFromMinor(invoiceDiscount)}`);
     if (!summary.length) throw badRequest("Nothing was changed.");

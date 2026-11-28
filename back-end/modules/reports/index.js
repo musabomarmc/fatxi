@@ -6,7 +6,7 @@ import { validate } from "../../middleware/validate.js";
 import { registerPermissionGroups } from "../products/permissions.js";
 import { allow } from "../products/services/authz.js";
 import { ok } from "../products/services/common.js";
-import { monthlySummary, profitReport, stockReport } from "./service.js";
+import { monthlySummary, profitReport, stockReport } from "./services.js";
 import { dashboard } from "./dashboard.js";
 import { can } from "../../config/permissions.js";
 import { AppError, badRequest } from "../../utils/AppError.js";

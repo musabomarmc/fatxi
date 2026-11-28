@@ -37,3 +37,18 @@ export const fields = {
     code6: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"),
     objectId: z.string().regex(/^[a-f0-9]{24}$/i, "Invalid id"),
 };
+
+/** Route params `{ id }` holding a MongoDB ObjectId. */
+export const idParam = z.object({ id: fields.objectId });
+
+/** An optional ObjectId filter; an empty string (e.g. "All" in a select) counts as not set. */
+export const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
+
+/**
+ * Query fields for paged lists: ?page=&limit=. Each list picks its own page size.
+ * Usage: validate({ query: z.object({ ...paginationQuery(), search: … }) })
+ */
+export const paginationQuery = ({ defaultLimit = 25, maxLimit = 200, maxPage = 10_000 } = {}) => ({
+    page: z.coerce.number().int().min(1).max(maxPage).default(1),
+    limit: z.coerce.number().int().min(5).max(maxLimit).default(defaultLimit),
+});

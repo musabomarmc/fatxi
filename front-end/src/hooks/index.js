@@ -59,22 +59,6 @@ export function useDebounce(value, ms = 300) {
     return debounced;
 }
 
-/** Element width via ResizeObserver (charts use it to render crisp, responsive SVG). */
-export function useMeasure() {
-    const ref = useRef(null);
-    const [size, setSize] = useState({ width: 0, height: 0 });
-    useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
-        update();
-        const ro = new ResizeObserver(update);
-        ro.observe(el);
-        return () => ro.disconnect();
-    }, []);
-    return [ref, size];
-}
-
 /** Global keyboard shortcut, e.g. useHotkey("mod+k", open). Ignored while typing in fields (except mod combos). */
 export function useHotkey(combo, handler) {
     const handlerRef = useRef(handler);

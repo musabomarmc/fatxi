@@ -3,7 +3,7 @@ import { priceFromMinor } from "../products/lib/money.js";
 import { breakdown } from "../products/lib/packaging.js";
 import { costUnitsToMinor } from "../sales/services/sales.service.js";
 import { auditLabel } from "../../core/registry.js";
-import { TIMEZONE } from "./service.js";
+import { TIMEZONE } from "./services.js";
 
 /**
  * Business-intelligence dashboard: one read over the stored records for a date range, compared with

@@ -1,16 +1,11 @@
 import { z } from "zod";
-import { fields } from "../../../middleware/validate.js";
+import { fields, idParam, optionalId, paginationQuery } from "../../../middleware/validate.js";
 import { MOVEMENT_TYPES, REASON_CODES } from "../models/inventory.model.js";
 
 /** Shared request schemas for the Products module (zod parses into primitives before any query). */
 
-export const pageQuery = {
-    page: z.coerce.number().int().min(1).max(10_000).default(1),
-    limit: z.coerce.number().int().min(5).max(100).default(20),
-};
-
-export const idParam = z.object({ id: fields.objectId });
-export const optionalId = fields.objectId.optional().or(z.literal("").transform(() => undefined));
+export const pageQuery = paginationQuery({ defaultLimit: 20, maxLimit: 100 });
+export { idParam, optionalId };
 export const bool = z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]);
 
 /** Decimal amount as a number or numeric string; scale/decimal rules are applied by lib/money.js. */

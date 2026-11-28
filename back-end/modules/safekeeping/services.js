@@ -4,7 +4,7 @@ import { audit } from "../../services/audit.service.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../../utils/AppError.js";
 import { priceFromMinor, priceToMinor } from "../products/lib/money.js";
 import { cleanName, normalizeName } from "../products/lib/names.js";
-import { displayName, ensureCounter, inTransaction, nextSequence } from "../products/services/common.js";
+import { displayName, ensureCounter, escapeRegex, inTransaction, nextSequence } from "../products/services/common.js";
 import { SafekeepingEvent, SafekeepingLedger, SafekeepingOwner, SafekeepingSettings, SafekeepingTransaction } from "./models.js";
 
 /**
@@ -475,7 +475,6 @@ export async function reverseTransaction(req, id, reason, idempotencyKey) {
 
 /* ─── Reads ──────────────────────────────────────────────────────────────────────────────────── */
 
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export async function listOwners({ search = "", status = "all", page = 1, limit = 24 }) {
     const q = { isArchived: false };

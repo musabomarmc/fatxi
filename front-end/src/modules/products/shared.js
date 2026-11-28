@@ -103,8 +103,6 @@ export function packedText(stock) {
     return parts.length ? parts.join(" · ") : tx("Empty");
 }
 
-export const baseOf = (product) => product?.levels?.[0];
-
 /** Unique key per submitted operation, so a retried request never posts twice. */
 export const newIdempotencyKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
 

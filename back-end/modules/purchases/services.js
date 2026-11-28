@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { can } from "../../config/permissions.js";
 import { audit } from "../../services/audit.service.js";
 import { AppError, badRequest, conflict, notFound } from "../../utils/AppError.js";
-import { priceFromMinor, priceToMinor } from "../products/lib/money.js";
+import { priceFromMinor, priceInput } from "../products/lib/money.js";
 import { normalizeName, similarity } from "../products/lib/names.js";
 import { displayName, ensureCounter, escapeRegex, inTransaction, nextSequence } from "../products/services/common.js";
 import { planOperation, prepareStockIn, receiveStockInSession, returnPurchaseStockInSession, validateStockIn } from "../products/services/inventory.service.js";
@@ -20,13 +20,6 @@ import { guardSystemSupplier, isUnknownSupplier } from "./system.js";
 
 const m = (v) => priceFromMinor(v ?? 0);
 const id = (v) => (v ? String(v._id ?? v) : null);
-const toMinor = (v, field) => {
-    try {
-        return priceToMinor(v ?? 0);
-    } catch (err) {
-        throw badRequest(err.message, { fields: { [field]: err.message } });
-    }
-};
 export const statusOf = (total, paid) => (paid >= total ? "paid" : paid > 0 ? "partial" : "unpaid");
 const phoneDigits = (p) => String(p ?? "").replace(/\D/g, "");
 
@@ -94,15 +87,15 @@ export async function createPurchase(req, input, { defaultDueDays = 30 } = {}) {
     let subtotal = 0;
     for (const [i, item] of input.items.entries()) {
         const plan = await planOperation({ productId: item.productId, levelId: item.levelId, quantity: item.quantity });
-        const unitCost = toMinor(item.unitCost, `items.${i}.unitCost`);
+        const unitCost = priceInput(item.unitCost, `items.${i}.unitCost`);
         const lineTotal = unitCost * item.quantity;
         lines.push({ plan, item, unitCost, lineTotal });
         subtotal += lineTotal;
     }
-    const discount = toMinor(input.discount, "discount");
+    const discount = priceInput(input.discount, "discount");
     if (discount > subtotal) throw badRequest("The discount can't be more than the purchase amount", { fields: { discount: "Too large" } });
     const total = subtotal - discount;
-    const paid = toMinor(input.amountPaid, "amountPaid");
+    const paid = priceInput(input.amountPaid, "amountPaid");
 
     // Each line's stock is valued at what the store really paid for it (its share of any discount).
     const prepared = lines.map((l, i) => {
@@ -214,9 +207,9 @@ export async function createPurchase(req, input, { defaultDueDays = 30 } = {}) {
 /* ─── Supplier payments ────────────────────────────────────────────────────────────────── */
 
 export async function paySupplier(req, input) {
-    const amount = toMinor(input.amount, "amount");
+    const amount = priceInput(input.amount, "amount");
     if (amount <= 0) throw badRequest("Enter the amount paid", { fields: { amount: "Must be more than 0" } });
-    const requested = (input.allocations ?? []).map((a, i) => ({ purchaseId: String(a.purchaseId), amount: toMinor(a.amount, `allocations.${i}.amount`) })).filter((a) => a.amount > 0);
+    const requested = (input.allocations ?? []).map((a, i) => ({ purchaseId: String(a.purchaseId), amount: priceInput(a.amount, `allocations.${i}.amount`) })).filter((a) => a.amount > 0);
     if (requested.reduce((s, a) => s + a.amount, 0) > amount) throw badRequest("The invoice amounts add up to more than the amount paid");
     if (input.idempotencyKey) {
         const prior = await SupplierPayment.findOne({ paidBy: req.user._id, idempotencyKey: input.idempotencyKey }).lean();

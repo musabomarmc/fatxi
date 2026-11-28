@@ -7,20 +7,13 @@ import { cn } from "../../lib/utils.js";
 import { AccountBadge } from "./CustomerManage.jsx";
 import { InvoiceCard, InvoiceGrid } from "./components.jsx";
 import { useMoney, useT } from "./shared.js";
+import { initials } from "../../lib/format.js";
 
 /**
  * Customer profile building blocks: the animated hero (who, how to reach them, credit and payment
  * health), receipt boxes and the recent-invoices strip. Motion is decorative and switches off with
  * reduced motion.
  */
-
-const initials = (name = "") =>
-    name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase() ?? "")
-        .join("") || "?";
 
 /** International number for WhatsApp: local Somali numbers (0…) get the 252 country code. */
 const waNumber = (phone = "") => {

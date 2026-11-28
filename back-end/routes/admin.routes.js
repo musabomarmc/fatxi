@@ -5,7 +5,8 @@ import { ROLES, User } from "../models/user.model.js";
 import { ACCOUNT_STATUSES, SUPER_ADMIN_ROLE, assignableRoles, can, canManageAccount } from "../config/permissions.js";
 import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { limits } from "../middleware/security.js";
-import { fields, validate } from "../middleware/validate.js";
+import { fields, paginationQuery, validate } from "../middleware/validate.js";
+import { escapeRegex } from "../utils/strings.js";
 import { auditLabel, permissionsForRole } from "../core/registry.js";
 import { INVITABLE_ROLES, applyStatus, inviteAccount, resendAccountEmail } from "../services/account.service.js";
 import { audit } from "../services/audit.service.js";
@@ -19,12 +20,8 @@ import { AppError, forbidden, notFound } from "../utils/AppError.js";
 const router = Router();
 router.use(requireAuth);
 const ok = (res, data, status = 200) => res.status(status).json({ success: true, data });
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const pageQuery = {
-    page: z.coerce.number().int().min(1).max(1000).default(1),
-    limit: z.coerce.number().int().min(5).max(100).default(10),
-};
+const pageQuery = paginationQuery({ defaultLimit: 10, maxLimit: 100, maxPage: 1000 });
 
 /* Roles ------------------------------------------------------------------------------------ */
 
