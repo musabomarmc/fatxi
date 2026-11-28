@@ -1731,5 +1731,15 @@
     "Turn on two-factor and review sessions.": "Daar xaqiijinta labada tallaabo oo eeg fadhiyada.",
     "Sign out devices you don't recognize.": "Ka saar qalabka aanad aqoon.",
     "Review devices": "Eeg qalabka",
-    "Out": "Dhammaaday"
+    "Out": "Dhammaaday",
+    "Search": "Raadi",
+    "Search…": "Raadi…",
+    "In-app": "App-ka",
+    "Push": "Qalabka",
+    "Device push isn't enabled on this server (it needs VAPID keys and FEATURE_PUSH=true).": "Ogeysiisyada qalabka laguma daarin server-kan (waxay u baahan yihiin furayaasha VAPID iyo FEATURE_PUSH=true).",
+    "That device": "Qalabkaas",
+    "device": "qalab",
+    "My account": "Akoonkayga",
+    "Reactivate {{v0}}?": "Ma dib u hawlgelinaysaa {{v0}}?",
+    "Disable {{v0}}?": "Ma joojinaysaa {{v0}}?"
 }

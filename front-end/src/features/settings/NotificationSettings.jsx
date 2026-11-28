@@ -56,7 +56,7 @@ export default function NotificationSettings() {
                                 </th>
                                 {["In-app", "Email", "Push"].map((h) => (
                                     <th key={h} scope="col" className="w-24 px-3 py-2.5 text-center font-medium">
-                                        {h}
+                                        {tx(h)}
                                     </th>
                                 ))}
                             </tr>
@@ -211,7 +211,7 @@ function PushRow() {
         control = <Skeleton className="h-8 w-28" />;
     } else if (!config.data?.enabled) {
         control = <Badge>{tx("Not configured")}</Badge>;
-        note = "Device push isn't enabled on this server (it needs VAPID keys and FEATURE_PUSH=true).";
+        note = tx("Device push isn't enabled on this server (it needs VAPID keys and FEATURE_PUSH=true).");
     } else if (permission === "denied") {
         control = <Badge tone="danger">{tx("Blocked")}</Badge>;
         note = "Notifications are blocked for this site. Allow them in your browser's site settings (click the icon left of the address bar), then reload.";
@@ -258,10 +258,10 @@ function PushRow() {
                             <li key={d.id} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
                                 {d.device?.type === "mobile" ? <Smartphone className="size-4 text-fg-subtle" aria-hidden /> : <Laptop className="size-4 text-fg-subtle" aria-hidden />}
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate text-sm text-fg">{d.device?.label ?? tx("Unknown device")}</p>
+                                    <p className="truncate text-sm text-fg">{translateServer(d.device?.label) ?? tx("Unknown device")}</p>
                                     <p className="text-xs text-fg-subtle">{tx("Added")} {fmt.date(d.createdAt)}{d.lastSuccessAt ? tx(" · last delivered {{v0}}", { v0: fmt.relative(d.lastSuccessAt) }) : ""}</p>
                                 </div>
-                                <Button variant="ghost" size="xs" leftIcon={Trash2} onClick={() => removeDevice.run(d.id)} aria-label={tx("Remove {{v0}}", { v0: d.device?.label ?? "device" })}>
+                                <Button variant="ghost" size="xs" leftIcon={Trash2} onClick={() => removeDevice.run(d.id)} aria-label={tx("Remove {{v0}}", { v0: translateServer(d.device?.label) ?? tx("device") })}>
                                     {tx("Remove")}
                                 </Button>
                             </li>

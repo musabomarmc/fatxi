@@ -8,6 +8,7 @@ import { AccountBadge } from "./CustomerManage.jsx";
 import { InvoiceCard, InvoiceGrid } from "./components.jsx";
 import { useMoney, useT } from "./shared.js";
 import { initials } from "../../lib/format.js";
+import { translateServer } from "../../i18n/server.js";
 
 /**
  * Customer profile building blocks: the animated hero (who, how to reach them, credit and payment
@@ -120,7 +121,7 @@ export function CustomerHero({ customer: c, debts, agreement, onPay }) {
                     {c.notes && (
                         <p className="flex items-start gap-2 rounded-xl border border-line/70 bg-elevated/70 px-3 py-2 text-sm whitespace-pre-wrap text-fg-muted backdrop-blur-sm">
                             <StickyNote className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                            <span className="min-w-0">{c.notes}</span>
+                            <span className="min-w-0">{translateServer(c.notes)}</span>
                         </p>
                     )}
                 </div>

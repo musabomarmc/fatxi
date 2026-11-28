@@ -46,6 +46,9 @@ function lookup(text, t, depth) {
     const hit = t.exact.get(text);
     if (hit !== undefined) return hit;
     for (const p of t.patterns) {
+        // A short template such as "{{0}} on {{1}}" must not swallow a whole long message: at the top
+        // level its fixed text has to be a real part of the text (the sentence split handles the rest).
+        if (depth === 0 && text.length > 40 && p.weight < text.length * 0.3) continue;
         const m = p.re.exec(text);
         if (!m) continue;
         const values = {};

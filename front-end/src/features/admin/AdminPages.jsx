@@ -9,10 +9,9 @@ import { PageHeader } from "../../components/layout/AppShell.jsx";
 import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, Input, Pagination, Segmented, Select, Skeleton, StatusDot, Table } from "../../components/ui/index.js";
 import { translated, tx } from "../../i18n/tx.js";
 import { translateServer } from "../../i18n/server.js";
+import { roleLabel, statusLabel } from "../../lib/roles.js";
 import { BackupsCard } from "./Backups.jsx";
 
-const ROLE_LABELS = translated({ super_admin: "Super admin", admin: "Admin", employee: "Employee", customer: "Customer" });
-const roleLabel = (r) => ROLE_LABELS[r] ?? r[0].toUpperCase() + r.slice(1);
 const ROLE_TONE = { super_admin: "danger", admin: "accent", employee: "success", customer: "neutral" };
 const STATUS_TONE = { active: "success", suspended: "warning", disabled: "danger" };
 const STATUS_LABEL = { active: "Active", suspended: "Suspended", disabled: "Disabled" };
@@ -88,11 +87,11 @@ export function AdminUsers() {
         setPending({
             user: u,
             changes: { status: next },
-            title: `${STATUS_VERB[next]} ${u.fullName}?`,
+            title: tx(`${STATUS_VERB[next]} {{v0}}?`, { v0: u.fullName }),
             description:
                 next === "active"
                     ? tx("They'll be able to sign in again (once their email is verified).")
-                    : tx("They'll be signed out of every device immediately and can't sign in while {{v0}}. Their history is kept.", { v0: next }),
+                    : tx("They'll be signed out of every device immediately and can't sign in while {{v0}}. Their history is kept.", { v0: statusLabel(next) }),
         });
 
     const columns = [
@@ -343,7 +342,7 @@ export function AdminAudit() {
             ),
         },
         { key: "user", header: tx("Account"), render: (a) => (a.user ? <span className="text-fg-muted">{a.user.email}</span> : <span className="text-fg-subtle">—</span>) },
-        { key: "device", header: tx("Device / IP"), hideBelow: "md", render: (a) => <span className="text-fg-muted">{[a.device, a.ip].filter(Boolean).join(" · ") || "—"}</span> },
+        { key: "device", header: tx("Device / IP"), hideBelow: "md", render: (a) => <span className="text-fg-muted">{[translateServer(a.device), a.ip].filter(Boolean).join(" · ") || "—"}</span> },
         { key: "createdAt", header: tx("When"), render: (a) => <time dateTime={a.createdAt} className="whitespace-nowrap text-fg-muted" title={fmt.dateTime(a.createdAt)}>{fmt.dateTime(a.createdAt)}</time> },
     ];
 

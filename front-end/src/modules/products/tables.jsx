@@ -13,6 +13,7 @@ import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, Pagination
 import { ExpiryBadge } from "./components.jsx";
 import { MOVEMENT_LABELS, actionLabel, reasonLabel, useMoney } from "./shared.js";
 import { translated, tx } from "../../i18n/tx.js";
+import { translateServer } from "../../i18n/server.js";
 
 /* Batches ────────────────────────────────────────────────────────────────────────────── */
 
@@ -131,7 +132,7 @@ export function MovementsTable({ productId, type, showProduct = false, limit = 1
                             <p className="text-xs text-fg-muted">
                                 {fmt.dateTime(m.createdAt)} · {m.actor.name}
                             </p>
-                            {m.notes && <p className="text-xs text-fg-subtle">“{m.notes}”</p>}
+                            {m.notes && <p className="text-xs text-fg-subtle">“{translateServer(m.notes)}”</p>}
                         </div>
                     </div>
                 );
@@ -243,7 +244,7 @@ export function ActivityTable({ path, showProduct = true, showTarget = false }) 
                             {a.quantity ?? ""} {a.levelName ?? ""}
                         </p>
                     )}
-                    {a.notes && <p className="text-xs text-fg-subtle">{a.notes}</p>}
+                    {a.notes && <p className="text-xs text-fg-subtle">{translateServer(a.notes)}</p>}
                 </div>
             ),
         },

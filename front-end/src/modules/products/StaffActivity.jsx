@@ -10,6 +10,7 @@ import { BarChart } from "../../features/home/dashboard/Viz.jsx";
 import { Avatar } from "../sales/CustomersListParts.jsx";
 import { cn } from "../../lib/utils.js";
 import { tx } from "../../i18n/tx.js";
+import { translateServer } from "../../i18n/server.js";
 import { fmtValue } from "./tables.jsx";
 import { ACTION_LABELS, actionLabel } from "./shared.js";
 
@@ -56,7 +57,7 @@ export function StaffActivityPage() {
     const [status, setStatus] = useState("all");
     const [range, setRange] = useState("all");
     const [custom, setCustom] = useState({ from: "", to: "" });
-    const { data: staff } = useApiQuery(`/staff/employees${qs({ role: "all", limit: 100 })}`, { staleMs: 60_000 });
+    const { data: staff } = useApiQuery(`/staff/employees${qs({ role: "staff", limit: 100 })}`, { staleMs: 60_000 });
     const { data: sum, error: sumError, reload: reloadSum } = useApiQuery("/staff/activity/summary", { staleMs: 15_000 });
 
     const from = range === "custom" ? custom.from : RANGES.find((r) => r.value === range).from();
@@ -358,7 +359,7 @@ function Entry({ a, fmt }) {
                         <span className="rounded-md bg-success/10 px-2 py-0.5 font-medium text-fg">{after}</span>
                     </div>
                 )}
-                {a.notes && <p className="mt-1 text-xs text-fg-subtle italic">“{a.notes}”</p>}
+                {a.notes && <p className="mt-1 text-xs text-fg-subtle italic">“{translateServer(a.notes)}”</p>}
             </div>
         </li>
     );

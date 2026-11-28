@@ -30,6 +30,7 @@ import { Avatar, Badge, Button, Card, CardBody, CardFooter, CardHeader, ConfirmD
 import { ActivityLog, SessionsList } from "../settings/shared.jsx";
 import { cn } from "../../lib/utils.js";
 import { tx, translated } from "../../i18n/tx.js";
+import { roleLabel, statusLabel } from "../../lib/roles.js";
 
 
 const TABS = translated([
@@ -71,12 +72,8 @@ export default function Profile() {
                         </h1>
                         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
                             {user.username && <span>@{user.username}</span>}
-                            <Badge tone="accent" className="capitalize">
-                                {user.role}
-                            </Badge>
-                            <Badge tone={user.status === "active" ? "success" : "danger"} className="capitalize">
-                                {user.status}
-                            </Badge>
+                            <Badge tone="accent">{roleLabel(user.role)}</Badge>
+                            <Badge tone={user.status === "active" ? "success" : "danger"}>{statusLabel(user.status)}</Badge>
                         </p>
                         {user.bio && <p className="mt-3 max-w-2xl text-sm leading-relaxed text-fg">{user.bio}</p>}
                     </div>

@@ -27,7 +27,7 @@ export function SessionsList({ limit }) {
             signedOut();
             return;
         }
-        toast.success(tx("Device signed out"), tx("{{v0}} no longer has access.", { v0: s.device?.label ?? "That device" }));
+        toast.success(tx("Device signed out"), tx("{{v0}} no longer has access.", { v0: translateServer(s.device?.label) ?? tx("That device") }));
         invalidate("/me");
     });
     const revokeOthers = useAction(async () => {
@@ -55,7 +55,7 @@ export function SessionsList({ limit }) {
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-                                        {s.device?.label ?? tx("Unknown device")}
+                                        {translateServer(s.device?.label) ?? tx("Unknown device")}
                                         {s.current && <Badge tone="success">{tx("This device")}</Badge>}
                                         {s.method === "google" && <Badge>{tx("Google")}</Badge>}
                                     </p>
@@ -63,7 +63,7 @@ export function SessionsList({ limit }) {
                                         {s.ip ?? tx("Unknown IP")} {tx("· Active")} {fmt.relative(s.lastUsedAt)} {tx("· Signed in")} {fmt.date(s.createdAt)}
                                     </p>
                                 </div>
-                                <Button variant="ghost" size="sm" leftIcon={LogOut} onClick={() => revoke.run(s)} loading={revoke.loading} aria-label={tx("Sign out {{v0}}", { v0: s.device?.label ?? "device" })}>
+                                <Button variant="ghost" size="sm" leftIcon={LogOut} onClick={() => revoke.run(s)} loading={revoke.loading} aria-label={tx("Sign out {{v0}}", { v0: translateServer(s.device?.label) ?? "device" })}>
                                     <span className="hidden sm:inline">{tx("Sign out")}</span>
                                 </Button>
                             </motion.li>
@@ -131,7 +131,7 @@ export function ActivityLog({ defaultType = "all", showFilter = true, pageSize =
                             {a.success ? <LogIn className="size-4 shrink-0 text-fg-subtle" aria-hidden /> : <XCircle className="size-4 shrink-0 text-danger" aria-hidden />}
                             <div className="min-w-0 flex-1">
                                 <p className={cn("text-sm", a.success ? "text-fg" : "font-medium text-danger")}>{translateServer(a.label)}</p>
-                                <p className="truncate text-xs text-fg-subtle">{[a.device, a.ip].filter(Boolean).join(" · ")}</p>
+                                <p className="truncate text-xs text-fg-subtle">{[translateServer(a.device), a.ip].filter(Boolean).join(" · ")}</p>
                             </div>
                             <time dateTime={a.createdAt} className="shrink-0 text-right text-xs text-fg-subtle" title={fmt.dateTime(a.createdAt)}>
                                 {fmt.dateTime(a.createdAt)}

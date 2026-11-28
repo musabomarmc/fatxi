@@ -246,7 +246,7 @@ function Sessions({ d, canRevoke, onChanged }) {
     const end = async (s) => {
         try {
             await api.post(`/admin/sessions/${s.id}/revoke`, {});
-            toast.success(tx("Session ended"), `${s.user?.name ?? ""} · ${s.device ?? ""}`);
+            toast.success(tx("Session ended"), `${s.user?.name ?? ""} · ${translateServer(s.device) ?? ""}`);
             onChanged();
         } catch (err) {
             toast.fromError(err, tx("That didn't work"));
@@ -274,7 +274,7 @@ function Sessions({ d, canRevoke, onChanged }) {
                                     <span className="block text-xs text-fg-muted">{s.user?.email}</span>
                                 </td>
                                 <td className="px-3 py-2.5 text-fg">
-                                    {s.device ?? "—"}
+                                    {translateServer(s.device) ?? "—"}
                                     {s.persistent && <span className="block text-xs text-fg-subtle">{tx("Remembered")}</span>}
                                 </td>
                                 <td className="px-3 py-2.5 font-mono text-xs text-fg-muted">{s.ip ?? "—"}</td>
@@ -315,7 +315,7 @@ function EventList({ icon, title, items, empty, tone = "accent" }) {
                                     {e.meta?.name && <span className="text-fg-muted"> · {e.meta.name}</span>}
                                     {e.meta?.employee && <span className="text-fg-muted"> · {e.meta.employee}</span>}
                                 </p>
-                                <p className="truncate text-xs text-fg-muted">{[e.actor?.name ?? e.user?.name ?? e.user?.email, e.device, e.ip].filter(Boolean).join(" · ")}</p>
+                                <p className="truncate text-xs text-fg-muted">{[e.actor?.name ?? e.user?.name ?? e.user?.email, translateServer(e.device), e.ip].filter(Boolean).join(" · ")}</p>
                             </div>
                             <span className="shrink-0 text-xs text-fg-subtle" title={fmt.dateTime(e.at)}>
                                 {fmt.relative(e.at)}

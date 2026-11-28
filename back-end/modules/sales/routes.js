@@ -73,12 +73,14 @@ const customerBody = {
 customersRouter.get(
     "/",
     allow("customers:view"),
-    validate({ query: z.object({ ...pageQuery, search: text(100).default(""), status: z.enum(["all", "debt", "paid", "credit"]).default("all"), sort: z.enum(["name", "debt", "recent", "paid", "created"]).default("recent"), includeArchived: z.enum(["true", "false"]).default("false") }) }),
+    validate({ query: z.object({ ...pageQuery, search: text(100).default(""), status: z.enum(["all", "debt", "overdue", "paid", "credit"]).default("all"), sort: z.enum(["name", "debt", "recent", "paid", "created"]).default("recent"), includeArchived: z.enum(["true", "false"]).default("false") }) }),
     async (req, res) => {
         const { page, limit, search, status, sort, includeArchived } = req.valid.query;
         const money = seesMoney(req);
         if ((status !== "all" || ["debt", "paid"].includes(sort)) && !money) await assertCan(req, ["customers:debts"], { action: "customers.list.money" });
         const q = customerQuery({ search, status, includeArchived: includeArchived === "true" });
+        // Overdue = an unpaid balance on an invoice past its due date (same rule as the dashboard).
+        if (status === "overdue") q._id = { $in: await Sale.distinct("customer", { balanceDue: { $gt: 0 }, dueDate: { $ne: null, $lt: new Date() }, customer: { $ne: null } }) };
         const sorts = { name: { normalizedName: 1 }, debt: { balance: -1 }, recent: { lastPurchaseAt: -1, createdAt: -1 }, paid: { totalPaid: -1 }, created: { createdAt: -1 } };
         const [items, total] = await Promise.all([Customer.find(q).sort({ ...sorts[sort], _id: 1 }).skip((page - 1) * limit).limit(limit).lean(), Customer.countDocuments(q)]);
         ok(res, { items: items.map((c) => toCustomer(c, { withMoney: money })), total, page, pages: Math.max(1, Math.ceil(total / limit)) });

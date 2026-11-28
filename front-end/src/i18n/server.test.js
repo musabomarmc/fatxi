@@ -26,6 +26,15 @@ describe("translateServer (API messages in the user's language)", () => {
         expect(translateServer("An administrator signed out a device from your account.")).toBe("Maamule ayaa qalab ka saaray akoonkaaga.");
     });
 
+    test("a short template never swallows a whole long message", () => {
+        // "{{0}} on {{1}}" (device names) used to match the full sign-in alert and the category text.
+        expect(translateServer("Chrome on Windows signed in (confirmed with your 2FA code). If this wasn't you, secure your account now.")).toBe(
+            "Chrome · Windows ayaa soo galay (waxaa lagu xaqiijiyay koodhkaaga xaqiijinta labada tallaabo). Haddii aanad adigu ahayn, hadda sug amniga akoonkaaga."
+        );
+        expect(translateServer("Customers' promised payments: a few days before, on the day, and every day while overdue")).not.toContain(" on the day");
+        expect(translateServer("Chrome on Windows")).toBe("Chrome · Windows");
+    });
+
     test("unknown text and non-strings pass through unchanged", () => {
         expect(translateServer("Some brand-new server message")).toBe("Some brand-new server message");
         expect(translateServer(undefined)).toBe(undefined);

@@ -10,6 +10,7 @@ import { useToast } from "../../providers/ToastProvider.jsx";
 import { Alert, Badge, Button, Card, CardFooter, CardHeader, CodeInput, Dialog, Field, Input, PasswordInput, PasswordStrength, SettingRow } from "../../components/ui/index.js";
 import { SettingsCard } from "./SettingsLayout.jsx";
 import { tx } from "../../i18n/tx.js";
+import { roleLabel } from "../../lib/roles.js";
 
 export default function AccountSettings() {
     useDocumentTitle(tx("Account settings"));
@@ -51,9 +52,7 @@ export default function AccountSettings() {
                 </SettingRow>
                 {user.pendingEmail && <PendingEmailNotice onEnterCode={() => setEmailOpen(true)} />}
                 <SettingRow title={tx("Role")} description={tx("Assigned by an administrator.")}>
-                    <Badge tone="accent" className="capitalize">
-                        {user.role}
-                    </Badge>
+                    <Badge tone="accent">{roleLabel(user.role)}</Badge>
                 </SettingRow>
                 <SettingRow title={tx("Account created")} description={fmt.dateTime(user.createdAt)} />
                 <SettingRow title={tx("Account ID")} description={tx("Your unique account identifier.")}>

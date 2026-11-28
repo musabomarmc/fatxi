@@ -46,7 +46,8 @@ router.get("/summary", allow("products:view"), async (req, res) => {
     ok(res, await dashboard(visibility(req.user)));
 });
 
-router.get("/meta", allow("products:view"), async (req, res) => {
+// Any signed-in user, customers included: every amount on screen is formatted with this currency.
+router.get("/meta", async (req, res) => {
     const settings = await getSettings();
     ok(res, { currency: CURRENCY, priceDecimals: PRICE_DECIMALS, costDecimals: 4, expiryWarningDays: settings.expiryWarningDays });
 });

@@ -17,6 +17,7 @@ import { ReturnDialog } from "./ReturnDialog.jsx";
 import { CancelPendingDialog, CompleteDialog, TakenTick } from "./InvoiceActions.jsx";
 import { useMoney, useT } from "./shared.js";
 import { tx } from "../../i18n/tx.js";
+import { translateServer } from "../../i18n/server.js";
 
 const Money = ({ v, className }) => {
     const money = useMoney();
@@ -219,7 +220,7 @@ export function InvoiceView() {
                                                 </span>
                                             )}
                                         </div>
-                                        {(c.summary.length > 0 || c.note) && <p className="text-xs text-fg-muted">{[...c.summary, c.note].filter(Boolean).join(" · ")}</p>}
+                                        {(c.summary.length > 0 || c.note) && <p className="text-xs text-fg-muted">{[...c.summary.map(translateServer), c.note].filter(Boolean).join(" · ")}</p>}
                                     </li>
                                 ))}
                             </ul>
@@ -299,7 +300,7 @@ export function ReceiptView() {
                         {p.creditAdded > 0 && <Info label={t("receipt.creditAdded")} value={<Money v={p.creditAdded} />} />}
                         {data.customer && "debt" in data.customer && <Info label={t("receipt.debtNow")} value={<Money v={data.customer.debt} className={data.customer.debt > 0 ? "font-semibold text-danger" : "font-semibold text-success"} />} />}
                     </dl>
-                    {p.notes && <p className="text-sm text-fg-muted">{p.notes}</p>}
+                    {p.notes && <p className="text-sm text-fg-muted">{translateServer(p.notes)}</p>}
                     <p className="border-t border-dashed border-line pt-4 text-center text-xs text-fg-subtle">{t("receipt.copy")} · {t("invoice.thankYou")}</p>
                 </CardBody>
             </Card>

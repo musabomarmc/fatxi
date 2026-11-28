@@ -90,6 +90,7 @@ export function CustomersDashboard() {
                         {[
                             { value: "all", label: t("customers.allStatuses"), count: sum?.customers, dot: "bg-[linear-gradient(135deg,var(--brand-cyan),var(--brand-blue))]" },
                             { value: "debt", label: t("customers.withDebt"), count: sum?.customersWithDebt, dot: "bg-danger" },
+                            { value: "overdue", label: t("customers.overdueOnly"), dot: "bg-warning" },
                             { value: "paid", label: t("customers.fullyPaid"), count: sum?.customersFullyPaid, dot: "bg-success" },
                             { value: "credit", label: t("customers.withCredit"), dot: "bg-special" },
                         ].map((o) => {

@@ -5,6 +5,18 @@ that affects users or developers.
 
 ## Unreleased
 
+### Fixed (found by end-to-end testing of the running app)
+- Customers' screens formatted money with a default currency: `/api/products/meta` (currency and
+  decimals) was staff-only, so every customer page got a 403 and fell back to USD/2 decimals.
+- Dashboard → "Overdue customers" opened a broken list: `/customers?status=overdue` wasn't supported.
+  It now lists customers with an unpaid invoice past its due date, and the list has an "Overdue" chip.
+- Employee activity and Finance reports → Overdue failed to load the staff list (invalid
+  `role=all`, and `limit=200` above the allowed 100).
+- Somali: a short server-message template ("{{0}} on {{1}}") could swallow whole messages, leaving
+  sign-in alerts half English; device names, stock-movement and activity notes, invoice change
+  summaries, payment notes, role/status badges, the user-status confirm dialog, "Search", "In-app",
+  the "My account" breadcrumb and the push-not-configured notice are now translated.
+
 ### Changed
 - Expired stock now counts as unavailable when selling: the sale screen shows expired-only products
   as *Expired* and the customer shop doesn't offer them. Stock that is only close to expiry still sells.

@@ -320,7 +320,7 @@ function RangeFilter({ range, setRange }) {
 
 function useStaffOptions() {
     const { can } = useAuth();
-    const { data } = useApiQuery(can("staff:manage") ? `/staff/employees${qs({ role: "staff", limit: 200 })}` : null, { staleMs: 60_000 });
+    const { data } = useApiQuery(can("staff:manage") ? `/staff/employees${qs({ role: "staff", limit: 100 })}` : null, { staleMs: 60_000 });
     return data?.items ?? [];
 }
 

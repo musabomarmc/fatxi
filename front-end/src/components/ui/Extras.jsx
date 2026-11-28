@@ -50,7 +50,7 @@ export function RadioGroup({ label, options, value, onChange, name, className, c
 }
 
 /** Search field with a clear button. Pair with useDebounce for remote search. */
-export function SearchInput({ value, onChange, placeholder = "Search…", label = "Search", className, ...props }) {
+export function SearchInput({ value, onChange, placeholder = tx("Search…"), label = tx("Search"), className, ...props }) {
     return (
         <div className={className}>
             <Input

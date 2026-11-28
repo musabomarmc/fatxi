@@ -150,6 +150,7 @@
             "searchPlaceholder": "Name or phone number…",
             "allStatuses": "All customers",
             "withDebt": "With debt",
+            "overdueOnly": "With overdue debt",
             "fullyPaid": "Fully paid",
             "withCredit": "With wallet money",
             "sortRecent": "Last purchase",
