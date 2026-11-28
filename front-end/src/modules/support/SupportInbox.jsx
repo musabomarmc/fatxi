@@ -1,3 +1,6 @@
+/**
+ * Support inbox for staff: read and answer contact-form requests.
+ */
 import { useState } from "react";
 import { Inbox, Ticket } from "lucide-react";
 import { api, qs } from "../../lib/api.js";

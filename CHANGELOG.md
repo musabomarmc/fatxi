@@ -1,10 +1,30 @@
 # Changelog
 
-All notable changes to the foundation. Versioning rules: [CONTRIBUTING.md](CONTRIBUTING.md#4-versioning).
+Notable changes to Fatxi Store, newest first. Add an entry under **Unreleased** with every change
+that affects users or developers.
 
-## [1.0.0] — 2026-11-18
+## Unreleased
 
-First stable release of the master foundation.
+### Changed
+- Expired stock now counts as unavailable when selling: the sale screen shows expired-only products
+  as *Expired* and the customer shop doesn't offer them. Stock that is only close to expiry still sells.
+- Somali: the whole interface, API error messages and notifications are now shown in Somali
+  (`i18n/server.js` + `locales/so/server.json`); existing Somali wording was reviewed and made
+  consistent (see docs/translations.md).
+- Codebase organisation: module files follow one naming convention (`services.js`, `models.js`),
+  duplicated helpers were merged (`priceInput`, `paginationQuery`/`idParam`/`optionalId`,
+  `escapeRegex`, `initials`), unused code was removed, and the documentation was rewritten for
+  Fatxi Store (README, ARCHITECTURE, CONTRIBUTING, `docs/`).
+
+## Business modules
+
+products, sales, purchases, expenses, safekeeping and reports were built on the platform below.
+Their database changes are recorded in `back-end/migrations/` (004–015).
+
+## [1.0.0] — 2026-11-18 — platform base
+
+The "Foundation" starter release the project was created from (accounts, security, notifications,
+files, admin, app shell).
 
 ### Core
 - Authentication: registration (can be closed), sign-in, sign-out, password reset, email

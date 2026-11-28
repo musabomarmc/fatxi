@@ -1,3 +1,6 @@
+/**
+ * Customers list (dashboard) and a customer's profile: invoices, debt, payments, wallet and statement.
+ */
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CalendarClock, StickyNote, UserCog, UserRound, KeyRound, AlertTriangle, BadgeCheck, CalendarX2, Coins, FileText, HandCoins, History, Pencil, Plus, ReceiptText, ShoppingCart, UserPlus, Users, Wallet } from "lucide-react";

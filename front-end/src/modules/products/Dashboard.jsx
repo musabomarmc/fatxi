@@ -1,3 +1,6 @@
+/**
+ * Products overview page: stock health, alerts and expiring stock at a glance.
+ */
 import { AlertTriangle, Trash2, Boxes, CalendarClock, CalendarX2, Coins, PackageCheck, PackageX, Plus } from "lucide-react";
 import { useApiQuery, useDocumentTitle } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";

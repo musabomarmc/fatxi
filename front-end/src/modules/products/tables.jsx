@@ -1,3 +1,6 @@
+/**
+ * Tables shared by the product pages: batches, stock movements and employee activity.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, History, Layers, PackageOpen, Undo2 } from "lucide-react";

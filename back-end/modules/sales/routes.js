@@ -1,3 +1,8 @@
+/**
+ * HTTP routes of the Sales module: customers, sales/invoices, payments, finance reports, a signed-in
+ * customer's own account (/my), order requests and customer permissions. Routes only validate input
+ * and check permissions; the rules live in ./services/.
+ */
 import { Router } from "express";
 import { z } from "zod";
 import { can } from "../../config/permissions.js";

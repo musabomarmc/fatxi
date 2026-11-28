@@ -1,3 +1,6 @@
+/**
+ * Safekeeping pages: overview of held money, an owner's account, and the safekeeping report.
+ */
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";

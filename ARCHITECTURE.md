@@ -1,15 +1,18 @@
-# Foundation architecture
+# Architecture
 
-This document describes the **stable architecture** of the foundation: the layers, the contracts
-between them, and the extension points projects build on. Anything described here is a contract —
-changing it is a breaking change (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+How Fatxi Store is put together: the layers, the contracts between them, and how the business
+modules plug into the platform. The platform part came from the "Foundation" starter; the shop is
+built as modules on top of it. What each module does is in [docs/business-guide.md](docs/business-guide.md);
+how to write code in it is in [docs/conventions.md](docs/conventions.md). Anything listed in §4 is a
+contract — change it only deliberately, together with every place that uses it.
 
 ---
 
 ## 1. Principles
 
-1. **Universal core, project features in modules.** The core contains only infrastructure every
-   application needs. Anything specific to a product lives in a module.
+1. **Platform core, shop features in modules.** The core contains only infrastructure (accounts,
+   security, notifications, files, audit). Everything about the shop — stock, sales, debts, cash —
+   lives in `back-end/modules/<id>/` and `front-end/src/modules/<id>/`.
 2. **The core never depends on a module.** Modules depend on the core through documented
    extension points; deleting a module never breaks the core.
 3. **The server is authoritative.** Permissions, feature flags, enabled modules, preference
@@ -33,9 +36,23 @@ changing it is a breaking change (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 | Files | `services/storage/`, `services/file.service.js`, `routes/files.routes.js` | avatar editor |
 | Audit & admin | `services/audit.service.js`, `routes/admin.routes.js`, `routes/system.routes.js` | `features/admin/` |
 | Presentation | — | `components/ui/` (library), `components/layout/` (shell), `index.css` (tokens) |
-| Optional modules | `modules/<id>/` | `modules/<id>/` |
+| Business modules | `modules/<id>/` (products, sales, purchases, expenses, safekeeping, reports; support is optional) | `modules/<id>/` (same ids) |
 
 Dependencies point **downwards** only: modules → core features → core infrastructure → shared.
+
+### Business modules
+
+```
+products  ◄── sales ◄── reports
+   ▲   ▲  ◄── purchases
+   │   └───── expenses (cash register reads cash movements of the enabled modules)
+   └───────── safekeeping
+```
+
+`products` owns the stock engine (`services/inventory.service.js`); `sales` and `purchases` move
+stock by calling it inside their own transaction. A module's `index.js` refuses to load when a
+module it needs is missing from `MODULES`. Inside a module the layers are
+`routes → services → models` (+ pure `lib/`); see [docs/conventions.md](docs/conventions.md).
 
 ## 3. Request lifecycle (API)
 
@@ -78,7 +95,11 @@ Types for these contracts live in `back-end/types.d.ts`.
 | `files` | file metadata + visibility (bytes in the storage driver) | until deleted (with owner) |
 | `migrations` | applied migration names | permanent |
 
-Modules own their own collections and must clean up via the `userDeleted` hook.
+Modules own their own collections (products, inventory_balances/batches/movements, sales, customers,
+ledger entries, wallet entries, purchases, suppliers, expenses, cash sessions, safekeeping…) and must
+clean up via the `userDeleted` hook. Ledgers, stock movements and activity logs are append-only.
+Business operations that touch several collections run in a MongoDB transaction, so production needs
+a replica set.
 
 ## 6. Security model (summary)
 
@@ -88,7 +109,7 @@ for benign races). CSRF double-submit token on every unsafe request. bcrypt pass
 5 failures (passwords and 2FA codes combined). TOTP with replay protection. One-time codes stored as
 HMACs with expiry and attempt limits. Email changes stay pending until the new address is proven.
 Strict CSP, rate limits, zod validation, generic errors, redacted logs, audit trail. Files are
-re-encoded and served only after a visibility check. See README → Authentication & security.
+re-encoded and served only after a visibility check. See [docs/platform.md](docs/platform.md#authentication--security).
 
 ## 7. Configuration flow
 
@@ -153,7 +174,8 @@ Web Push and email delivery are already instance-independent.
 
 ## 10. Known boundaries
 
-- Languages beyond English need translation files; Somali covers navigation and auth screens.
-- The foundation has no public member directory UI; profiles of others are available through
-  `GET /api/users/:handle` with privacy enforced, for projects to build on.
+- Somali covers the whole interface and the API messages (translated in the browser, see
+  [docs/translations.md](docs/translations.md)); e-mails and device push are still English.
+- There is no member directory UI; profiles of others are available through
+  `GET /api/users/:handle` with privacy enforced.
 - Legal pages are templates until `APP.legal.reviewed` is set after a real legal review.

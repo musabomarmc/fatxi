@@ -1,3 +1,7 @@
+/**
+ * Shared parts of the Purchases module: status badge, supplier form and picker, pay-supplier form,
+ * and refreshAll() to reload purchase data after a change.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Phone, Search, Truck, X } from "lucide-react";
 import { api, qs } from "../../lib/api.js";

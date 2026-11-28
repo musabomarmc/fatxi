@@ -1,3 +1,6 @@
+/**
+ * Support module: the contact-form ticket model and its categories/statuses.
+ */
 import mongoose from "mongoose";
 
 export const TICKET_CATEGORIES = ["account", "technical", "billing", "feedback", "other"];

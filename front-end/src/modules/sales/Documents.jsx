@@ -1,3 +1,6 @@
+/**
+ * Sales documents: invoice, payment receipt, customer statement and the sales list.
+ */
 import { useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Ban, CheckCircle2, CircleAlert, FileText, LayoutGrid, List, Pencil, Plus, Receipt, ShoppingCart, Undo2, User, Wallet, PackageOpen } from "lucide-react";

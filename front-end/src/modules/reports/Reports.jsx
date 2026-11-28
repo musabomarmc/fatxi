@@ -1,3 +1,6 @@
+/**
+ * Profit & business reports page: profit, monthly summary and stock value tabs.
+ */
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BarChart3, Boxes, CalendarRange, Download, Printer, TrendingUp } from "lucide-react";

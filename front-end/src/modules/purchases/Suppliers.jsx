@@ -1,3 +1,6 @@
+/**
+ * Suppliers list (dashboard) and a supplier's profile with their purchases and statement.
+ */
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Banknote, CalendarX2, FileText, History, Pencil, Phone, Plus, ReceiptText, ShoppingBag, Truck, Wallet } from "lucide-react";

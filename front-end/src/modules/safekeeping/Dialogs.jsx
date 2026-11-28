@@ -1,3 +1,6 @@
+/**
+ * Safekeeping dialogs: add/edit an owner, register a transaction, and a transaction's details/approval.
+ */
 import { useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, ShieldCheck, UserRound, X } from "lucide-react";
 import { api } from "../../lib/api.js";

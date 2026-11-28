@@ -1,3 +1,6 @@
+/**
+ * Product details: packaging levels, prices, stock breakdown and description of one product.
+ */
 import { useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, Barcode, Layers3, BellRing, Boxes, CalendarClock, Clock, Coins, PackagePlus, Package, History, ImagePlus, Info, Layers, Pencil, Trash2, Wallet } from "lucide-react";

@@ -1,3 +1,7 @@
+/**
+ * New sale (point of sale): pick the customer, add products from the grid, take payment, save as
+ * pending or complete the sale. Stock and debt rules are enforced by the API.
+ */
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {

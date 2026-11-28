@@ -1,3 +1,6 @@
+/**
+ * Purchase documents: purchase view, supplier payment voucher, supplier statement and the purchases list.
+ */
 import { useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Ban, Banknote, Calendar, LayoutGrid, List, Plus, ShoppingBag, Truck, Undo2 } from "lucide-react";
