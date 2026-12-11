@@ -102,7 +102,7 @@ describe("returns and cancelled sales", () => {
         const [x, y] = await Promise.all([ret(admin.c, sale.id, { items: [{ itemIndex: 0, quantity: 1 }], idempotencyKey: key }), ret(admin.c, sale.id, { items: [{ itemIndex: 0, quantity: 1 }], idempotencyKey: key })]);
         assert.equal(x.body.data.saleReturn.returnNumber, y.body.data.saleReturn.returnNumber, "a retried return is recorded once");
         const paid = (await sell(admin.c, rice, cust.id, 2, 0)).body.data.sale;
-        const p = (await admin.c.post("/api/payments").send({ customerId: cust.id, amount: 50, method: "cash", allocations: [{ saleId: paid.id, amount: 50 }] })).body.data.payment;
+        const p = (await admin.c.post("/api/payments").send({ customerId: cust.id, amount: 50, method: "evc_plus", allocations: [{ saleId: paid.id, amount: 50 }] })).body.data.payment;
         await ret(admin.c, paid.id, { items: [{ itemIndex: 0, quantity: 1 }] });
         const rev = await admin.c.post(`/api/payments/${p.id}/reverse`).send({ reason: "Mistake" });
         assert.equal(rev.status, 409);

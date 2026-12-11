@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Calendar, CheckCircle2, Minus, PackagePlus, Plus, ShoppingBag, Trash2, Truck, X } from "lucide-react";
@@ -51,7 +52,7 @@ export default function NewPurchase() {
     const [discount, setDiscount] = useState("");
     const [paidInput, setPaidInput] = useState("");
     const [paidTouched, setPaidTouched] = useState(false);
-    const [method, setMethod] = useState("cash");
+    const [method, setMethod] = useState(DEFAULT_METHOD);
     const [reference, setReference] = useState("");
     const [supplierInvoice, setSupplierInvoice] = useState("");
     const [contact, setContact] = useState({ name: "", phone: "" }); // Unknown Supplier: name/phone for this purchase only
@@ -318,11 +319,9 @@ export default function NewPurchase() {
                                         <Field label={t("pay.method")}>
                                             <Select value={method} onChange={(e) => setMethod(e.target.value)} options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))} />
                                         </Field>
-                                        {method !== "cash" && (
-                                            <Field label={t("pay.reference")} optional>
-                                                <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
-                                            </Field>
-                                        )}
+                                        <Field label={t("pay.reference")} optional>
+                                            <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
+                                        </Field>
                                     </div>
                                 )}
 

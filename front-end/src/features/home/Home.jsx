@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
     AlertTriangle,
@@ -26,7 +26,6 @@ import {
     Truck,
     UserRound,
     Users,
-    Vault,
     Wallet,
 } from "lucide-react";
 import { qs } from "../../lib/api.js";
@@ -63,6 +62,8 @@ export default function Home() {
     const fmt = useFormat();
     const store = moduleEnabled("products") && can("products:view");
     const staff = user.role !== "customer";
+    // A business partner signs in only to see their own profit page.
+    if (user.role === "partner" && moduleEnabled("partnerships")) return <Navigate to="/partnerships/me" replace />;
 
     return (
         <div>
@@ -82,7 +83,6 @@ function WelcomeBanner({ name, role, date, store }) {
     const shortcuts = [
         sales && can("sales:sell") && { to: "/sales/new", label: t("short.newSale"), icon: ShoppingCart },
         store && moduleEnabled("purchases") && can("purchases:create") && { to: "/purchases/new", label: t("short.newPurchase"), icon: ShoppingBag },
-        store && moduleEnabled("expenses") && can("cash:register") && { to: "/cash", label: t("short.cash"), icon: Vault },
         store && can("products:create") && { to: "/products/new", label: t("short.newProduct"), icon: Plus },
         store && can("inventory:receive") && !moduleEnabled("purchases") && { to: "/products/list", label: t("short.receiveStock"), icon: PackagePlus },
         store && can("inventory:view-stock") && { to: "/inventory/low-stock", label: t("short.stockAlerts"), icon: AlertTriangle },
@@ -226,7 +226,7 @@ function BasicDashboard() {
     );
 }
 
-/** Today's money: what was sold and collected, today's profit, the cash drawer, and what is owed. */
+/** Today's money: what was sold and collected, today's profit, and what is owed. */
 function BusinessToday() {
     const t = useT();
     const { can } = useAuth();
@@ -235,18 +235,15 @@ function BusinessToday() {
     const today = isoDay(0);
     const sales = moduleEnabled("sales") && (can("reports:finance") || can("customers:debts"));
     const profit = moduleEnabled("reports") && can("reports:profit");
-    const cash = moduleEnabled("expenses") && can("cash:register");
     const suppliers = moduleEnabled("purchases") && can("suppliers:debts");
     const { data: f } = useApiQuery(sales ? "/finance/summary" : null, { staleMs: 15_000 });
     const { data: p } = useApiQuery(profit ? `/reports/profit${qs({ from: today, to: today })}` : null, { staleMs: 15_000 });
-    const { data: c } = useApiQuery(cash ? "/cash/current" : null, { staleMs: 15_000 });
     const { data: sp } = useApiQuery(suppliers ? "/suppliers/summary" : null, { staleMs: 15_000 });
 
     const tiles = [
         sales && { label: t("money.salesToday"), value: f && money(f.salesToday), hint: f && t("money.salesTodayHint", { count: f.salesTodayCount, credit: money(f.creditGivenToday) }), icon: ShoppingCart, tone: "accent", to: can("sales:view") ? "/sales" : undefined },
         sales && { label: t("money.collectedToday"), value: f && money(f.collectedToday), hint: f?.refundedToday ? t("money.refunded", { amount: money(f.refundedToday) }) : t("money.collectedHint"), icon: HandCoins, tone: "success", to: can("reports:finance") ? "/finance" : undefined },
         profit && { label: t("money.profitToday"), value: p && money(p.summary.grossProfit), hint: p && t("money.profitHint", { margin: p.summary.grossMargin }), icon: TrendingUp, tone: p && p.summary.grossProfit < 0 ? "danger" : "success", to: "/reports" },
-        cash && { label: t("money.cash"), value: c && (c.session ? money(c.session.expectedCash) : t("money.closed")), hint: c && (c.session ? t("money.cashHint", { number: c.session.sessionNumber }) : t("money.openDrawer")), icon: Vault, tone: c?.session ? "info" : "warning", to: "/cash" },
         sales && { label: t("money.customersOwe"), value: f && money(f.totalOutstanding), hint: f && (f.overdueInvoices ? t("money.overdue", { amount: money(f.overdueAmount), count: f.overdueInvoices }) : t("money.noOverdue")), icon: Wallet, tone: f?.overdueInvoices ? "danger" : "info", to: "/customers?status=debt" },
         suppliers && { label: t("money.weOwe"), value: sp && money(sp.totalOwed), hint: sp && (sp.overdueCount ? t("money.supplierOverdue", { amount: money(sp.overdueAmount) }) : t("money.suppliersHint", { count: sp.suppliersOwed })), icon: Truck, tone: sp?.overdueCount ? "warning" : "purple", to: "/suppliers?status=owed" },
     ].filter(Boolean);

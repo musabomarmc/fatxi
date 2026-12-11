@@ -1,3 +1,4 @@
+import { translateServer } from "../../i18n/server.js";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Ban, CheckCircle2, ClipboardList, FileText, User } from "lucide-react";
@@ -68,8 +69,8 @@ export function OrderCard({ order: o, showCustomer = true, actions }) {
                     {o.note && <p className="rounded-lg bg-surface-2/60 px-2.5 py-1.5 text-xs text-fg-muted">“{o.note}”</p>}
                     {o.status !== "pending" && (o.decidedBy || o.reason) && (
                         <p className={cn("text-xs", o.status === "rejected" ? "text-danger" : "text-fg-subtle")}>
-                            {o.decidedBy} {o.decidedAt ? `· ${fmt.dateTime(o.decidedAt)}` : ""}
-                            {o.reason && <span className="block font-medium">“{o.reason}”</span>}
+                            {translateServer(o.decidedBy ?? "")} {o.decidedAt ? `· ${fmt.dateTime(o.decidedAt)}` : ""}
+                            {o.reason && <span className="block font-medium">“{translateServer(o.reason)}”</span>}
                         </p>
                     )}
                     {actions}

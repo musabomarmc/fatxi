@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { Ban, CheckCircle2 } from "lucide-react";
 import { api } from "../../lib/api.js";
@@ -25,7 +26,7 @@ export function CompleteDialog({ sale, open, onClose, onDone }) {
     const settings = useSalesSettings();
     const { data: cust } = useApiQuery(sale.customer && can("customers:view") ? `/customers/${sale.customer.id}` : null);
     const [received, setReceived] = useState(null); // null = full amount
-    const [method, setMethod] = useState("cash");
+    const [method, setMethod] = useState(DEFAULT_METHOD);
     const [reference, setReference] = useState("");
     const [dueDate, setDueDate] = useState("");
     const [openedAt] = useState(() => Date.now());
@@ -101,11 +102,9 @@ export function CompleteDialog({ sale, open, onClose, onDone }) {
                         <Field label={t("newSale.paymentMethod")}>
                             <Select value={method} onChange={(e) => setMethod(e.target.value)} options={settings.paymentMethods.map((m) => ({ value: m, label: t(`methods.${m}`) }))} />
                         </Field>
-                        {method !== "cash" && (
-                            <Field label={t("payment.reference")} optional>
-                                <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
-                            </Field>
-                        )}
+                        <Field label={t("payment.reference")} optional>
+                            <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
+                        </Field>
                     </div>
                 )}
                 {changeBack > 0 && (

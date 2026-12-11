@@ -12,7 +12,7 @@ import { Purchase, PurchaseReturn, Supplier, SupplierLedger, SupplierPayment } f
 import { guardSystemSupplier, unknownSupplier } from "./system.js";
 import { InventoryMovement } from "../products/models/inventory.model.js";
 import { createPurchaseReturn, setReceived, toPurchaseReturn } from "./services.js";
-import { SUPPLIER_PAYMENT_METHODS } from "./permissions.js";
+import { DEFAULT_METHOD, PAYMENT_METHODS } from "../../../shared/paymentMethods.js";
 import {
     createPurchase,
     createSupplier,
@@ -163,7 +163,7 @@ purchasesRouter.post(
                 .max(200),
             discount: amount.optional(),
             amountPaid: amount,
-            paymentMethod: z.enum(SUPPLIER_PAYMENT_METHODS).default("cash"),
+            paymentMethod: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD),
             paymentReference: text(80).default(""),
             supplierInvoice: text(60).default(""),
             // Unknown Supplier only: a name/phone kept on this purchase (no supplier record is created).
@@ -265,7 +265,7 @@ supplierPaymentsRouter.post(
         body: z.object({
             supplierId: fields.objectId,
             amount,
-            method: z.enum(SUPPLIER_PAYMENT_METHODS),
+            method: z.enum(PAYMENT_METHODS),
             paidAt: day,
             reference: text(80).default(""),
             notes: text(500).default(""),

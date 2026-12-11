@@ -7,25 +7,20 @@ import { notFound } from "../../utils/AppError.js";
 import { allow } from "../products/services/authz.js";
 import { escapeRegex, ok } from "../products/services/common.js";
 import { priceFromMinor } from "../products/lib/money.js";
-import { CashSession, EXPENSE_METHODS, Expense } from "./models.js";
+import { ALL_METHODS, DEFAULT_METHOD, PAYMENT_METHODS } from "../../../shared/paymentMethods.js";
+import { Expense } from "./models.js";
 import {
-    addCashEntry,
-    closeCashSession,
     createExpense,
     dailyReport,
     expensesSummary,
     listCategories,
-    openCashSession,
-    openSession,
     saveCategory,
-    sessionView,
     toCategory,
     toExpense,
-    toSessionRow,
     voidExpense,
 } from "./services.js";
 
-/** /api/expenses and /api/cash — sign-in required, permissions re-checked server-side. */
+/** /api/expenses — sign-in required, permissions re-checked server-side. */
 
 const pageQuery = paginationQuery();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional().or(z.literal("").transform(() => undefined));
@@ -67,7 +62,7 @@ expensesRouter.get(
             from: day,
             to: day,
             categoryId: optionalId,
-            method: z.enum([...EXPENSE_METHODS, ""]).default(""),
+            method: z.enum([...ALL_METHODS, ""]).default(""),
             includeVoided: z.enum(["true", "false"]).default("true"),
             search: text(60).default(""),
         }),
@@ -106,7 +101,7 @@ expensesRouter.post(
         body: z.object({
             categoryId: fields.objectId,
             amount,
-            method: z.enum(EXPENSE_METHODS).default("cash"),
+            method: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD),
             spentAt: day,
             description: text(300).default(""),
             payee: text(120).default(""),
@@ -122,6 +117,9 @@ expensesRouter.post(
     }
 );
 
+/** One day: sales, money received by method, expenses and purchases. */
+expensesRouter.get("/daily", allow("cash:view"), validate({ query: z.object({ day }) }), async (req, res) => ok(res, await dailyReport(req.valid.query.day ?? today())));
+
 expensesRouter.get("/:id", allow("expenses:view"), validate({ params: idParam }), async (req, res) => {
     const e = await Expense.findById(req.valid.params.id).lean();
     if (!e) throw notFound("Expense not found");
@@ -131,50 +129,3 @@ expensesRouter.get("/:id", allow("expenses:view"), validate({ params: idParam })
 expensesRouter.post("/:id/void", allow("expenses:void"), validate({ params: idParam, body: z.object({ reason }) }), async (req, res) => {
     ok(res, { expense: toExpense(await voidExpense(req, req.valid.params.id, req.valid.body.reason)) });
 });
-
-/* ─── Cash register ────────────────────────────────────────────────────────────────────── */
-
-export const cashRouter = Router();
-cashRouter.use(requireAuth);
-
-/** The drawer right now: open session with live expected cash, or null. */
-cashRouter.get("/current", allow("cash:register"), async (req, res) => {
-    const s = await openSession();
-    ok(res, { session: s ? await sessionView(s) : null });
-});
-
-cashRouter.post("/open", allow("cash:register"), validate({ body: z.object({ openingFloat: amount, notes: text(300).default("") }) }), async (req, res) => {
-    const s = await openCashSession(req, req.valid.body);
-    ok(res, { session: await sessionView(s) }, 201);
-});
-
-cashRouter.post(
-    "/entries",
-    allow("cash:register"),
-    validate({ body: z.object({ direction: z.enum(["in", "out"]), amount, reason: z.string().trim().min(3, "Explain why").max(200) }) }),
-    async (req, res) => {
-        await addCashEntry(req, req.valid.body);
-        ok(res, { session: await sessionView(await openSession()) }, 201);
-    }
-);
-
-cashRouter.post("/close", allow("cash:register"), validate({ body: z.object({ countedCash: amount, notes: text(300).default("") }) }), async (req, res) => {
-    const s = await closeCashSession(req, req.valid.body);
-    ok(res, { session: await sessionView(s) });
-});
-
-cashRouter.get("/sessions", allow("cash:view"), validate({ query: z.object({ ...pageQuery, from: day, to: day }) }), async (req, res) => {
-    const { page, limit, from, to } = req.valid.query;
-    const r = range(from, to);
-    const q = r ? { openedAt: r } : {};
-    const [items, total] = await Promise.all([CashSession.find(q).sort({ openedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), CashSession.countDocuments(q)]);
-    ok(res, { items: items.map(toSessionRow), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
-});
-
-cashRouter.get("/sessions/:id", allow("cash:view"), validate({ params: idParam }), async (req, res) => {
-    const s = await CashSession.findById(req.valid.params.id).lean();
-    if (!s) throw notFound("Cash session not found");
-    ok(res, { session: await sessionView(s) });
-});
-
-cashRouter.get("/daily", allow("cash:view"), validate({ query: z.object({ day }) }), async (req, res) => ok(res, await dailyReport(req.valid.query.day ?? today())));

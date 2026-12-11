@@ -11,6 +11,8 @@ import productsRouter from "./routes/products.routes.js";
 import inventoryRouter from "./routes/inventory.routes.js";
 import categoriesRouter from "./routes/categories.routes.js";
 import staffRouter from "./routes/staff.routes.js";
+import { startRecycleBinScheduler } from "./services/recycleBin.service.js";
+import { env } from "../../config/env.js";
 
 /**
  * MODULE: Products & Inventory (Fatxi Store).
@@ -35,6 +37,9 @@ if (db) {
     // Build indexes now (unique barcode/name constraints must exist before the first request).
     await Promise.all([Product, Category, Warehouse, InventoryBalance, InventoryBatch, InventoryMovement, Activity, ProductSettings, Counter].map((m) => m.init()));
 }
+
+// Anything in the Recycle Bin for 30 days is deleted permanently (checked hourly).
+if (!env.isTest) startRecycleBinScheduler();
 
 export default {
     id: "products",

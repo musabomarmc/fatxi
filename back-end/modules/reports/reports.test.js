@@ -28,7 +28,7 @@ describe("profit & business reports", () => {
         const r = await admin.c.post(`/api/sales/${back.id}/returns`).send({ items: [{ itemIndex: 0, quantity: 1 }], refundMethod: "cash", reason: "Torn bag" }); // … −25 / −15
         assert.equal(r.status, 201, JSON.stringify(r.body));
         const rent = (await admin.c.get("/api/expenses/categories")).body.data.items.find((c) => c.name === "Rent").id;
-        await admin.c.post("/api/expenses").send({ categoryId: rent, amount: 30, method: "cash" });
+        await admin.c.post("/api/expenses").send({ categoryId: rent, amount: 30, method: "evc_plus" });
 
         const p = (await admin.c.get("/api/reports/profit")).body.data;
         assert.deepEqual([p.summary.revenue, p.summary.costOfGoods, p.summary.grossProfit, p.summary.expenses, p.summary.netProfit], [161, 95, 66, 30, 36]);
@@ -62,5 +62,21 @@ describe("profit & business reports", () => {
         const mgr = await makeEmployee(["reports:profit"], "Manager");
         assert.equal((await mgr.c.get("/api/reports/profit")).status, 200);
         assert.equal((await mgr.c.get("/api/reports/stock")).status, 403);
+    });
+
+    test("admins and employees with profit-report permission can see product losses", async () => {
+        const admin = await makeAdmin();
+        const product = await createProduct(admin.c, { productName: "Loss product", levels: [{ levelName: "Each", wholesalePrice: 10 }] });
+        await receive(admin.c, product, "Each", 10, { unitCost: 15, expiresAt: inDays(300) });
+        const sale = await admin.c.post("/api/sales").send({
+            items: [{ productId: product.id, levelId: level(product, "Each"), quantity: 2 }],
+            amountPaid: 20,
+        });
+        assert.equal(sale.status, 201, JSON.stringify(sale.body));
+
+        const manager = await makeEmployee(["reports:profit"], "Manager");
+        const report = await manager.c.get("/api/reports/profit");
+        assert.equal(report.status, 200);
+        assert.equal(report.body.data.byProduct[0].grossProfit, -10);
     });
 });

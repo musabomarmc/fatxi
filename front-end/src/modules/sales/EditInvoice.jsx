@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { isInvoiceLocked } from "@shared/invoiceRules.js";
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Lock, Minus, Plus, Save, Trash2 } from "lucide-react";
 import { api } from "../../lib/api.js";
@@ -10,7 +12,9 @@ import { Alert, Button, EmptyState, ErrorState, Field, IconButton, Input, Segmen
 import { cn } from "../../lib/utils.js";
 import { ProductGrid } from "./ProductGrid.jsx";
 import { useOverride } from "./CustomerManage.jsx";
-import { r2, useMoney, useSalesSettings, useT } from "./shared.js";
+import { useProductsMeta } from "../products/shared.js";
+import { amountFromMinor, amountToMinor, calculateInvoice, parseQuantity } from "./invoiceCalculations.js";
+import { useMoney, useSalesSettings, useT } from "./shared.js";
 
 let seq = 0;
 
@@ -22,7 +26,7 @@ let seq = 0;
 export default function EditInvoice() {
     const t = useT();
     const { id } = useParams();
-    const { can } = useAuth();
+    const { can, user } = useAuth();
     const { data, error, reload } = useApiQuery(`/sales/${id}`, { staleMs: 0 });
     const s = data?.sale;
     useDocumentTitle(s ? t("stage.editTitle", { number: s.invoiceNumber }) : t("stage.edit"));
@@ -30,6 +34,7 @@ export default function EditInvoice() {
     if (!s) return <Skeleton className="h-96" />;
     const allowed = s.stage !== "cancelled" && s.status !== "returned" && can(s.completed ? "sales:edit" : "sales:sell");
     if (!allowed) return <EmptyState icon={Lock} title={t("stage.edit")} description={t("stage.notAllowed")} />;
+    if (isInvoiceLocked(s.createdAt) && user?.role !== "super_admin") return <EmptyState icon={Lock} title={t("stage.edit")} description={t("stage.lockedOld")} />;
     return <Editor key={s.id} sale={s} />;
 }
 
@@ -47,6 +52,7 @@ const linesFrom = (s) =>
             unitPrice: i.unitPrice,
             quantity: String(i.quantity),
             discount: i.discount ? String(i.discount) : "",
+            discountAuto: false,
             original: i,
         }));
 
@@ -54,37 +60,94 @@ function Editor({ sale: s }) {
     const t = useT();
     const { can } = useAuth();
     const money = useMoney();
+    const { priceDecimals } = useProductsMeta();
+    const moneyStep = String(1 / 10 ** priceDecimals);
     const toast = useToast();
     const navigate = useNavigate();
     const settings = useSalesSettings();
     const [lines, setLines] = useState(() => linesFrom(s));
     const [invoiceDiscount, setInvoiceDiscount] = useState(s.discount ? String(s.discount) : "");
     const [refundMethod, setRefundMethod] = useState(s.customer ? "store_credit" : "cash");
-    const [payMethod, setPayMethod] = useState("cash");
+    const [payMethod, setPayMethod] = useState(DEFAULT_METHOD);
     const [note, setNote] = useState("");
     const [saving, setSaving] = useState(false);
     const [fieldError, setFieldError] = useState(null);
+    const [discountPreviewError, setDiscountPreviewError] = useState("");
     const ov = useOverride();
+
+    useEffect(() => {
+        let cancelled = false;
+        const autoLines = lines.filter((line) => line.discountAuto);
+        const previewLines = autoLines.filter((line) =>
+            parseQuantity(line.quantity).valid &&
+            (line.discountPreviewCustomerId !== s.customer.id || String(line.discountPreviewQuantity) !== String(line.quantity))
+        );
+        if (!s.customer?.id || !previewLines.length) return () => { cancelled = true; };
+
+        api.post("/sales/customer-discount", {
+            customerId: s.customer.id,
+            items: previewLines.map((line) => ({ productId: line.product.id, levelId: line.levelId, quantity: Number(line.quantity) })),
+        }).then((preview) => {
+            if (cancelled) return;
+            const amounts = new Map(preview.items.map((item) => [`${item.productId}:${item.levelId}`, String(item.amount)]));
+            const requested = new Map(previewLines.map((line) => [`${line.product.id}:${line.levelId}`, line]));
+            for (const [productKey] of requested) {
+                if (!amounts.has(productKey)) throw new Error("Customer discount preview did not include a product.");
+            }
+            setLines((current) => {
+                let changed = false;
+                const next = current.map((line) => {
+                    if (!line.discountAuto) return line;
+                    const productKey = `${line.product.id}:${line.levelId}`;
+                    const request = requested.get(productKey);
+                    if (!request || String(line.quantity) !== String(request.quantity)) return line;
+                    const amount = amounts.get(productKey);
+                    if (line.discount === amount && line.discountPreviewCustomerId === s.customer.id && String(line.discountPreviewQuantity) === String(line.quantity)) return line;
+                    changed = true;
+                    return { ...line, discount: amount, discountPreviewCustomerId: s.customer.id, discountPreviewQuantity: line.quantity };
+                });
+                return changed ? next : current;
+            });
+            setDiscountPreviewError("");
+        }).catch((err) => {
+            if (!cancelled) setDiscountPreviewError(err.message);
+        });
+        return () => { cancelled = true; };
+    }, [s.customer?.id, lines]);
 
     const minOf = (l) => (l.original?.taken ? l.original.quantity : 1);
     const lockedOf = (l) => (l.original?.returnedQuantity ?? 0) > 0;
-    const rows = lines.map((l) => {
-        const qty = Math.max(0, Math.trunc(Number(l.quantity) || 0));
-        const gross = r2(l.unitPrice * qty);
-        const lineDiscount = Math.min(r2(l.discount), gross);
-        return { ...l, qty, lineTotal: r2(gross - lineDiscount), lineDiscount };
+    const calculations = calculateInvoice(lines.map((line) => {
+        const level = line.product.levels?.find((item) => String(item.id) === String(line.levelId));
+        return { unitPrice: line.unitPrice, unitCost: level?.costPrice, quantity: line.quantity, discount: line.discount };
+    }), invoiceDiscount, priceDecimals);
+    const rows = lines.map((line, index) => {
+        const result = calculations.lines[index];
+        return {
+            ...line,
+            qty: result.quantity,
+            quantityValid: result.quantityValid,
+            discountValid: result.discountValid,
+            gross: amountFromMinor(result.grossMinor, priceDecimals),
+            lineTotal: amountFromMinor(result.lineTotalMinor, priceDecimals),
+            lineDiscount: amountFromMinor(result.discountMinor, priceDecimals),
+        };
     });
-    const subtotal = r2(rows.reduce((sum, r) => sum + r.lineTotal, 0));
-    const discount = Math.min(r2(invoiceDiscount), subtotal);
-    const total = r2(subtotal - discount);
-    const diff = r2(total - s.total);
+    const subtotal = amountFromMinor(calculations.subtotalMinor, priceDecimals);
+    const discount = amountFromMinor(calculations.invoiceDiscountMinor, priceDecimals);
+    const total = amountFromMinor(calculations.totalMinor, priceDecimals);
+    const diffMinor = calculations.totalMinor - amountToMinor(s.total, priceDecimals);
+    const diff = amountFromMinor(diffMinor, priceDecimals);
 
     // Preview of what happens to the money (the server decides).
-    const dec = Math.max(-diff, 0);
-    const fromPending = s.completed ? Math.min(dec, s.pendingAmount) : dec;
-    const posted = r2(dec - fromPending);
-    const clearsDebt = Math.min(posted, s.balanceDue);
-    const refund = r2(posted - clearsDebt);
+    const decMinor = Math.max(-diffMinor, 0);
+    const fromPendingMinor = s.completed ? Math.min(decMinor, amountToMinor(s.pendingAmount, priceDecimals)) : decMinor;
+    const postedMinor = decMinor - fromPendingMinor;
+    const clearsDebtMinor = Math.min(postedMinor, amountToMinor(s.balanceDue, priceDecimals));
+    const refundMinor = postedMinor - clearsDebtMinor;
+    const fromPending = amountFromMinor(fromPendingMinor, priceDecimals);
+    const clearsDebt = amountFromMinor(clearsDebtMinor, priceDecimals);
+    const refund = amountFromMinor(refundMinor, priceDecimals);
 
     const addLine = (product, levelId) => {
         const lid = String(levelId || product.levels[0]?.id);
@@ -92,12 +155,13 @@ function Editor({ sale: s }) {
         setLines((ls) => {
             const i = ls.findIndex((l) => String(l.product.id) === String(product.id) && String(l.levelId) === lid && !lockedOf(l));
             if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, quantity: String((Number(l.quantity) || 0) + 1) } : l));
-            return [...ls, { key: `new-${++seq}`, product, levelId: lid, levelName: level?.levelName ?? "", unitPrice: level?.wholesalePrice ?? 0, quantity: "1", discount: "" }];
+            return [...ls, { key: `new-${++seq}`, product, levelId: lid, levelName: level?.levelName ?? "", unitPrice: level?.wholesalePrice ?? 0, quantity: "1", discount: "0", discountAuto: true }];
         });
     };
     const update = (key, patch) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
     const save = async () => {
+        if (!calculations.valid || discountPreviewPending || !rows.some((row) => row.qty > 0)) return;
         setSaving(true);
         setFieldError(null);
         try {
@@ -109,7 +173,7 @@ function Editor({ sale: s }) {
                         productId: r.product.id,
                         levelId: r.levelId,
                         quantity: r.qty,
-                        discount: r.lineDiscount || 0,
+                        ...(!r.discountAuto ? { discount: r.lineDiscount || 0 } : {}),
                     })),
                 discount: discount || 0,
                 refundMethod: refund > 0 ? refundMethod : undefined,
@@ -129,6 +193,11 @@ function Editor({ sale: s }) {
     };
 
     const nothingLeft = !rows.some((r) => r.qty > 0);
+    const discountPreviewPending = Boolean(s.customer?.id && lines.some((line) =>
+        line.discountAuto &&
+        parseQuantity(line.quantity).valid &&
+        (line.discountPreviewCustomerId !== s.customer.id || String(line.discountPreviewQuantity) !== String(line.quantity))
+    ));
 
     return (
         <div>
@@ -138,6 +207,10 @@ function Editor({ sale: s }) {
                     <ProductGrid onAdd={addLine} lines={lines} money={money} t={t} />
                 </div>
                 <div className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+                    {discountPreviewError && discountPreviewPending && <Alert tone="danger">{discountPreviewError}</Alert>}
+                    {discountPreviewPending && !discountPreviewError && (
+                        <p className="text-xs text-fg-muted">{t("newSale.discountPreviewPending")}</p>
+                    )}
                     <div className="overflow-hidden rounded-2xl border border-line bg-elevated shadow-sm">
                         <ul className="divide-y divide-line">
                             {rows.map((r) => {
@@ -149,7 +222,7 @@ function Editor({ sale: s }) {
                                             <div className="min-w-0">
                                                 <p className="truncate text-sm font-semibold text-fg">{r.product.productName}</p>
                                                 <p className="text-xs text-fg-muted">
-                                                    {money(r.unitPrice)} / {r.levelName}
+                                                    {t("newSale.sellingPrice")}: {money(r.unitPrice)} / {r.levelName}
                                                     {r.itemIndex === undefined && <span className="ml-1.5 font-medium text-accent">· {t("stage.newLine")}</span>}
                                                 </p>
                                                 {r.original?.taken && <p className="text-xs text-success">{t("stage.lockedTaken")}</p>}
@@ -166,16 +239,18 @@ function Editor({ sale: s }) {
                                                     <button type="button" disabled={r.qty <= min} onClick={() => update(r.key, { quantity: String(Math.max(min, r.qty - 1)) })} className="flex size-8 items-center justify-center rounded-l-lg text-fg-muted hover:bg-surface-2 disabled:opacity-40">
                                                         <Minus className="size-3.5" />
                                                     </button>
-                                                    <input type="number" inputMode="numeric" min={min} step={1} value={r.quantity} onChange={(e) => update(r.key, { quantity: e.target.value })} className="w-12 bg-transparent text-center text-sm font-semibold text-fg outline-none" aria-label={t("newSale.quantity")} />
+                                                    <input type="number" inputMode="numeric" min={min} max={1_000_000} step={1} value={r.quantity} onChange={(e) => update(r.key, { quantity: e.target.value })} className="w-12 bg-transparent text-center text-sm font-semibold text-fg outline-none" aria-label={t("newSale.quantity")} aria-invalid={!r.quantityValid} />
                                                     <button type="button" onClick={() => update(r.key, { quantity: String(r.qty + 1) })} className="flex size-8 items-center justify-center rounded-r-lg text-fg-muted hover:bg-surface-2">
                                                         <Plus className="size-3.5" />
                                                     </button>
                                                 </div>
-                                                {can("sales:discount") && (
-                                                    <Input type="number" inputMode="decimal" min={0} step="0.01" placeholder={t("newSale.lineDiscount")} value={r.discount} onChange={(e) => update(r.key, { discount: e.target.value })} className="h-8 w-24! text-xs" aria-label={t("newSale.lineDiscount")} />
+                                                {(can("sales:discount") || (s.customer && !s.walkIn)) && (
+                                                    <Input type="number" inputMode="decimal" min={0} max={r.gross} step={moneyStep} placeholder={t("newSale.lineDiscount")} value={r.discount} onChange={(e) => update(r.key, { discount: e.target.value, discountAuto: false })} readOnly={!can("sales:discount")} className="h-8 w-24! text-xs" aria-label={t("newSale.lineDiscount")} aria-invalid={!r.discountValid} />
                                                 )}
                                             </div>
                                         )}
+                                        {!r.quantityValid && <p className="mt-1 text-xs text-danger">{t("newSale.quantityInvalid")}</p>}
+                                        {!r.discountValid && <p className="mt-1 text-xs text-danger">{t("newSale.lineDiscountInvalid")}</p>}
                                     </li>
                                 );
                             })}
@@ -186,8 +261,11 @@ function Editor({ sale: s }) {
                         {can("sales:discount") && (
                             <div className="flex items-center justify-between gap-3">
                                 <span className="text-sm text-fg-muted">{t("newSale.invoiceDiscount")}</span>
-                                <Input type="number" inputMode="decimal" min={0} step="0.01" value={invoiceDiscount} onChange={(e) => setInvoiceDiscount(e.target.value)} className="h-8 w-24! text-right text-sm" aria-label={t("newSale.invoiceDiscount")} />
+                                <Input type="number" inputMode="decimal" min={0} max={subtotal} step={moneyStep} value={invoiceDiscount} onChange={(e) => setInvoiceDiscount(e.target.value)} className="h-8 w-24! text-right text-sm" aria-label={t("newSale.invoiceDiscount")} aria-invalid={!calculations.invoiceDiscountValid} />
                             </div>
+                        )}
+                        {!calculations.invoiceDiscountValid && can("sales:discount") && (
+                            <p className="text-right text-xs text-danger">{t("newSale.invoiceDiscountInvalid")}</p>
                         )}
                         <Row label={t("stage.oldTotal")} value={money(s.total)} />
                         <Row label={t("stage.newTotal")} value={money(total)} strong />
@@ -225,7 +303,7 @@ function Editor({ sale: s }) {
                         <Button variant="secondary" className="flex-1" to={`/sales/${s.id}`}>
                             {t("common.cancel")}
                         </Button>
-                        <Button className="flex-1" leftIcon={Save} loading={saving} disabled={nothingLeft} onClick={save}>
+                        <Button className="flex-1" leftIcon={Save} loading={saving} disabled={nothingLeft || !calculations.valid || discountPreviewPending} onClick={save}>
                             {t("stage.saveChanges")}
                         </Button>
                     </div>

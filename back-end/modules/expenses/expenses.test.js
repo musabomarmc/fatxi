@@ -9,7 +9,7 @@ after(teardown);
 beforeEach(resetDb);
 
 const categoryId = async (c, name = "Rent") => (await c.get("/api/expenses/categories")).body.data.items.find((x) => x.name === name).id;
-const spend = async (c, amount, extra = {}) => c.post("/api/expenses").send({ categoryId: await categoryId(c, extra.category ?? "Rent"), amount, method: "cash", description: "Shop rent", ...extra, category: undefined });
+const spend = async (c, amount, extra = {}) => c.post("/api/expenses").send({ categoryId: await categoryId(c, extra.category ?? "Rent"), amount, method: "evc_plus", description: "Shop rent", ...extra, category: undefined });
 
 describe("expenses", () => {
     test("default categories, recording, summary and voiding with a reason", async () => {
@@ -19,7 +19,7 @@ describe("expenses", () => {
         const a = await spend(admin.c, 300);
         assert.equal(a.status, 201, JSON.stringify(a.body));
         assert.match(a.body.data.expense.expenseNumber, /^EXP-\d{6}$/);
-        await spend(admin.c, "45.50", { category: "Electricity", method: "mobile_money" });
+        await spend(admin.c, "45.50", { category: "Electricity", method: "edahab" });
         let sum = (await admin.c.get("/api/expenses/summary")).body.data;
         assert.equal(sum.total, 345.5);
         assert.deepEqual(sum.byCategory.map((x) => x.category), ["Rent", "Electricity"]);
@@ -45,66 +45,36 @@ describe("expenses", () => {
         assert.equal((await clerk.c.get("/api/expenses")).status, 200);
         assert.equal((await spend(clerk.c, 10)).status, 403);
         assert.equal((await clerk.c.post("/api/expenses/categories").send({ name: "Snacks" })).status, 403);
-        assert.equal((await clerk.c.get("/api/cash/current")).status, 403);
         const none = await makeEmployee([], "Nobody");
         assert.equal((await none.c.get("/api/expenses")).status, 403);
     });
 });
 
-describe("cash register", () => {
-    test("expected cash counts every cash movement; the difference shows a shortage", async () => {
+describe("daily report", () => {
+    test("one day's sales, money received by method, expenses and purchases", async () => {
         const admin = await makeAdmin();
         const rice = await createProduct(admin.c, { productName: "Rice 5kg", levels: [{ levelName: "Bag", wholesalePrice: 25 }] });
         await receive(admin.c, rice, "Bag", 100, { unitCost: 15, expiresAt: inDays(300) });
-        assert.equal((await admin.c.post("/api/cash/close").send({ countedCash: 0 })).status, 409, "nothing to close");
-
-        const open = await admin.c.post("/api/cash/open").send({ openingFloat: 50 });
-        assert.equal(open.status, 201, JSON.stringify(open.body));
-        assert.match(open.body.data.session.sessionNumber, /^CSH-\d{6}$/);
-        assert.equal((await admin.c.post("/api/cash/open").send({ openingFloat: 10 })).status, 409, "only one drawer open");
-
-        const sell = (bags, paid, method = "cash", customerId = null) => admin.c.post("/api/sales").send({ customerId, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: bags }], amountPaid: paid, paymentMethod: method });
-        await sell(4, 100); // +100 cash
-        await sell(2, 50, "mobile_money"); // not cash
-        const cust = (await admin.c.post("/api/customers").send({ name: "Hodan Ali", phone: "0611" })).body.data.customer;
-        await sell(2, 0, "cash", cust.id);
-        await admin.c.post("/api/payments").send({ customerId: cust.id, amount: 30, method: "cash" }); // +30
-        const walkIn = (await sell(1, 25)).body.data.sale; // +25
-        await admin.c.post(`/api/sales/${walkIn.id}/returns`).send({ cancel: true, refundMethod: "cash", reason: "Wrong item" }); // −25
+        const sell = (bags, paid, extra = {}) => admin.c.post("/api/sales").send({ items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: bags }], amountPaid: paid, ...extra });
+        assert.equal((await sell(4, 100)).status, 201, "EVC Plus unless another method is chosen");
+        assert.equal((await sell(2, 50, { paymentMethod: "edahab" })).status, 201);
+        await spend(admin.c, 12);
         const sup = (await admin.c.post("/api/suppliers").send({ name: "Bakaro" })).body.data.supplier;
-        await admin.c.post("/api/purchases").send({ supplierId: sup.id, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: 2, unitCost: 15, expiresAt: inDays(300) }], amountPaid: 30, paymentMethod: "cash" }); // −30
-        await spend(admin.c, 12); // −12
-        await spend(admin.c, 99, { method: "bank_transfer" }); // not cash
-        await admin.c.post("/api/cash/entries").send({ direction: "out", amount: 20, reason: "Bank deposit" }); // −20
-        await admin.c.post("/api/cash/entries").send({ direction: "in", amount: 5, reason: "Change from bank" }); // +5
+        await admin.c.post("/api/purchases").send({ supplierId: sup.id, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: 2, unitCost: 15, expiresAt: inDays(300) }], amountPaid: 30 });
 
-        const cur = (await admin.c.get("/api/cash/current")).body.data.session;
-        const b = cur.breakdown;
-        assert.deepEqual([b.salesCash, b.debtCollected, b.refunds, b.supplierPayments, b.expenses, b.cashIn, b.cashOut], [125, 30, 25, 30, 12, 5, 20]);
-        assert.equal(cur.expectedCash, 50 + 125 + 30 - 25 - 30 - 12 + 5 - 20); // 123
-
-        const closed = await admin.c.post("/api/cash/close").send({ countedCash: 120, notes: "Short by 3" });
-        assert.equal(closed.status, 200, JSON.stringify(closed.body));
-        assert.deepEqual([closed.body.data.session.expectedCash, closed.body.data.session.countedCash, closed.body.data.session.difference, closed.body.data.session.status], [123, 120, -3, "closed"]);
-        assert.equal((await admin.c.get("/api/cash/current")).body.data.session, null);
-
-        const daily = (await admin.c.get("/api/cash/daily")).body.data;
-        assert.equal(daily.sessions.length, 1);
-        assert.equal(daily.sales.net, 225 - 25);
-        assert.equal(daily.expenses.total, 111);
-        assert.equal(daily.moneyReceived.cash, 125 + 30);
-        assert.equal(daily.moneyReceived.mobile_money, 50);
-        assert.equal(daily.purchases.total, 30);
-        assert.equal((await admin.c.get("/api/cash/sessions")).body.data.items[0].difference, -3);
+        const d = (await admin.c.get("/api/expenses/daily")).body.data;
+        assert.deepEqual([d.sales.net, d.receivedTotal, d.expenses.total, d.purchases.total, d.purchases.paidToSuppliers], [150, 150, 12, 30, 30]);
+        assert.deepEqual(d.moneyReceived, { evc_plus: 100, edahab: 50 });
+        const clerk = await makeEmployee(["expenses:view"]);
+        assert.equal((await clerk.c.get("/api/expenses/daily")).status, 403);
     });
 
-    test("cash in/out needs an open drawer and a reason", async () => {
+    test("cash and mobile money can't be chosen any more, but old records can still be found", async () => {
         const admin = await makeAdmin();
-        assert.equal((await admin.c.post("/api/cash/entries").send({ direction: "in", amount: 5, reason: "Float" })).status, 409);
-        await admin.c.post("/api/cash/open").send({ openingFloat: 0 });
-        assert.equal((await admin.c.post("/api/cash/entries").send({ direction: "in", amount: 5, reason: "" })).status, 400);
-        const cashier = await makeEmployee(["cash:register"]);
-        assert.equal((await cashier.c.post("/api/cash/entries").send({ direction: "out", amount: 5, reason: "Tea for staff" })).status, 201);
-        assert.equal((await cashier.c.get("/api/cash/sessions")).status, 403, "reports need cash:view");
+        for (const method of ["cash", "mobile_money"]) {
+            assert.equal((await spend(admin.c, 10, { method })).status, 400);
+            assert.equal((await admin.c.get(`/api/expenses?method=${method}`)).status, 200);
+        }
+        assert.ok(!(await admin.c.get("/api/sales/settings")).body.data.paymentMethods.includes("cash"));
     });
 });

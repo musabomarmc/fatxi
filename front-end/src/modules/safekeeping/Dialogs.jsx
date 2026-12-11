@@ -1,6 +1,7 @@
 /**
  * Safekeeping dialogs: add/edit an owner, register a transaction, and a transaction's details/approval.
  */
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, ShieldCheck, UserRound, X } from "lucide-react";
 import { api } from "../../lib/api.js";
@@ -95,7 +96,7 @@ export function TransactionDialog({ owner, type, openUses = [], onClose, onDone 
     const money = useMoney();
     const methodLabel = useMethodLabel();
     const [key] = useState(() => newIdempotencyKey());
-    const [v, setV] = useState({ amount: "", method: "cash", depositorName: "", recipientName: "", recipientPhone: "", recipientId: "", authMethod: type === "TRANSFER" ? "" : "in_person", authReference: "", authNote: "", reason: "", externalReference: "", expectedRepaymentDate: "", useId: "", handedOver: true, recipientReceived: false, recipientNote: "", direction: 1 });
+    const [v, setV] = useState({ amount: "", method: DEFAULT_METHOD, depositorName: "", recipientName: "", recipientPhone: "", recipientId: "", authMethod: type === "TRANSFER" ? "" : "in_person", authReference: "", authNote: "", reason: "", externalReference: "", expectedRepaymentDate: "", useId: "", handedOver: true, recipientReceived: false, recipientNote: "", direction: 1 });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const set = (k) => (e) => setV((s) => ({ ...s, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));

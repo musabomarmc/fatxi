@@ -27,7 +27,7 @@ export const STATUS = {
 
 export const AUTH_METHODS = ["in_person", "phone_call", "written", "message", "other"];
 export const authLabel = (m) => ({ in_person: tx("In person"), phone_call: tx("Phone call"), written: tx("Written letter / signed note"), message: tx("Text / WhatsApp message"), other: tx("Other") })[m] ?? m;
-export const METHODS = ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"];
+export { PAYMENT_METHODS as METHODS } from "@shared/paymentMethods.js";
 
 export function useMethodLabel() {
     const { t } = useTranslation();

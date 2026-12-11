@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_METHOD } from "../../../shared/paymentMethods.js";
 import { can } from "../../config/permissions.js";
 import { audit } from "../../services/audit.service.js";
 import { AppError, badRequest, conflict, notFound } from "../../utils/AppError.js";
@@ -183,7 +184,7 @@ export async function createPurchase(req, input, { defaultDueDays = 30 } = {}) {
         if (paid > 0) {
             const paymentNumber = `SPY-${String(await nextSequence("supplier-payment", session)).padStart(6, "0")}`;
             [payment] = await SupplierPayment.create(
-                [{ paymentNumber, supplier: fresh._id, supplierName: fresh.name, source: "purchase", amount: paid, method: input.paymentMethod ?? "cash", paidAt: new Date(), reference: input.paymentReference ?? "", notes: `Paid with ${purchaseNumber}`, allocations: [{ purchase: purchaseId, purchaseNumber, amount: paid }], paidBy: req.user._id, paidByName: actor.actorName }],
+                [{ paymentNumber, supplier: fresh._id, supplierName: fresh.name, source: "purchase", amount: paid, method: input.paymentMethod ?? DEFAULT_METHOD, paidAt: new Date(), reference: input.paymentReference ?? "", notes: `Paid with ${purchaseNumber}`, allocations: [{ purchase: purchaseId, purchaseNumber, amount: paid }], paidBy: req.user._id, paidByName: actor.actorName }],
                 { session }
             );
             running -= paid;
@@ -472,7 +473,7 @@ export async function createPurchaseReturn(req, purchaseId, input) {
         const entries = [{ supplier: s._id, type: "RETURN", amount: -amount, balanceAfter: running, purchase: p._id, reference: returnNumber, description: `${input.cancel ? "Cancelled" : "Returned goods from"} ${p.purchaseNumber}: ${input.reason}`, actor: req.user._id, actorName }];
         if (cash) {
             running += cash;
-            entries.push({ supplier: s._id, type: "REFUND", amount: cash, balanceAfter: running, purchase: p._id, reference: returnNumber, description: `Cash refund received for ${returnNumber}`, actor: req.user._id, actorName });
+            entries.push({ supplier: s._id, type: "REFUND", amount: cash, balanceAfter: running, purchase: p._id, reference: returnNumber, description: `Refund received for ${returnNumber}`, actor: req.user._id, actorName });
         }
         await SupplierLedger.create(entries, { session, ordered: true });
         await Supplier.updateOne({ _id: s._id }, { $inc: { balance: cash - amount, totalPurchases: -amount, totalPaid: -cash } }, { session });

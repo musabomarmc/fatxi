@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, FileText, HandCoins, PiggyBank, ReceiptText, SlidersHorizontal, Undo2, Wallet } from "lucide-react";
@@ -17,7 +18,7 @@ import { newIdempotencyKey, useMoney, useSalesSettings, useT } from "./shared.js
  */
 
 const TYPE_TONE = { DEPOSIT: "success", OVERPAYMENT: "info", RETURN_CREDIT: "purple", PURCHASE: "warning", REFUND: "danger", ADJUSTMENT: "neutral", REVERSAL: "danger", CARRIED_OVER: "neutral" };
-const refresh = () => ["/customers", "/sales", "/payments", "/finance", "/cash"].forEach(invalidate);
+const refresh = () => ["/customers", "/sales", "/payments", "/finance", "/expenses"].forEach(invalidate);
 
 export function CustomerWalletPanel({ customer: c, onChanged }) {
     const t = useT();
@@ -180,7 +181,7 @@ function DepositDialog({ customer: c, onClose, onDone }) {
     const toast = useToast();
     const money = useMoney();
     const settings = useSalesSettings();
-    const [v, setV] = useState({ amount: "", method: "cash", reference: "", notes: "" });
+    const [v, setV] = useState({ amount: "", method: DEFAULT_METHOD, reference: "", notes: "" });
     const [key] = useState(newIdempotencyKey);
     const save = useAction(async () => {
         const r = await api.post(`/customers/${c.id}/wallet/deposit`, { ...v, idempotencyKey: key });
@@ -309,7 +310,7 @@ function RefundDialog({ customer: c, balance, onClose, onDone }) {
     const toast = useToast();
     const money = useMoney();
     const settings = useSalesSettings();
-    const [v, setV] = useState({ amount: String(balance), method: "cash", reference: "", reason: "" });
+    const [v, setV] = useState({ amount: String(balance), method: DEFAULT_METHOD, reference: "", reason: "" });
     const [key] = useState(newIdempotencyKey);
     const save = useAction(async () => {
         await api.post(`/customers/${c.id}/wallet/refund`, { ...v, idempotencyKey: key });

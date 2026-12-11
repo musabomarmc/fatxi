@@ -127,10 +127,10 @@ export const classifyOperation = (level, levelCount) => (level.levelOrder === 0 
 export function resolveTopCost(levels) {
     const top = levels[levels.length - 1];
     if (!top) return 0;
-    if (top.costPrice > 0) return top.costPrice;
+    if ((top.costPrice ?? 0) > 0) return Number(top.costPrice);
     for (let i = levels.length - 2; i >= 0; i--) {
         const l = levels[i];
-        if (l.costPrice > 0) return (l.costPrice * top.conversionToBaseUnit) / l.conversionToBaseUnit;
+        if ((l.costPrice ?? 0) > 0) return (Number(l.costPrice) * top.conversionToBaseUnit) / l.conversionToBaseUnit;
     }
     return 0;
 }

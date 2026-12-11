@@ -1,4 +1,5 @@
 import { AppError, badRequest, notFound } from "../../../utils/AppError.js";
+import { DEFAULT_METHOD } from "../../../../shared/paymentMethods.js";
 import { audit } from "../../../services/audit.service.js";
 import { priceFromMinor } from "../../products/lib/money.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../../products/services/common.js";
@@ -72,7 +73,7 @@ export async function createReturn(req, saleId, input) {
         let refundMethod = "none";
         if (refundAmount > 0) {
             refundMethod = input.refundMethod ?? (isWalkInSale(sale) ? "cash" : "store_credit");
-            if (isWalkInSale(sale) && refundMethod !== "cash") throw badRequest("A walk-in customer can only be refunded in cash.", { fields: { refundMethod: "Cash only" } });
+            if (isWalkInSale(sale) && refundMethod !== "cash") throw badRequest("A walk-in customer has no wallet. Give the money back.", { fields: { refundMethod: "Money back only" } });
             if (!["cash", "store_credit"].includes(refundMethod)) throw badRequest("Choose how to refund the customer", { fields: { refundMethod: "Required" } });
         }
 
@@ -139,7 +140,7 @@ export async function createReturn(req, saleId, input) {
                     reducedDebt,
                     refundAmount,
                     refundMethod,
-                    refundPaymentMethod: refundMethod === "cash" ? input.refundPaymentMethod ?? "cash" : null,
+                    refundPaymentMethod: refundMethod === "cash" ? input.refundPaymentMethod ?? DEFAULT_METHOD : null,
                     reason: input.reason,
                     createdBy: req.user._id,
                     createdByName: actorName,

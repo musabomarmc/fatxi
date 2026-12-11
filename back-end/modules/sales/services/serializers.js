@@ -26,6 +26,7 @@ export function toCustomer(c, { withMoney = false } = {}) {
         allowPendingPurchases: Boolean(c.allowPendingPurchases),
         creditAllowed: c.creditAllowed !== false,
         blockWhenOverdue: Boolean(c.blockWhenOverdue),
+        discountPercent: c.systemKey ? 0 : Number(c.discountPercent) || 0,
         isSystem: Boolean(c.systemKey),
         systemKey: c.systemKey ?? null,
     };

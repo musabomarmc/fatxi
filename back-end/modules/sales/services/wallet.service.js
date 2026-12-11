@@ -17,7 +17,7 @@ import { paymentStatus } from "./sales.service.js";
  *
  * Never spent twice: money leaves the wallet with a single conditional update
  * (`wallet >= amount`), so two requests can't both use the same balance.
- * Not revenue: a deposit is money received (it shows in the cash register) but it is not a sale —
+ * Not revenue: a deposit is money received but it is not a sale —
  * revenue is only ever counted from invoices.
  */
 
@@ -54,7 +54,7 @@ const replay = async (req, key) => (key ? WalletTransaction.findOne({ actor: req
 /**
  * Money given in advance. Debts come first: if the customer still owes, the money pays their open
  * invoices (oldest first) as a normal payment and only what is left goes into the Customer Wallet.
- * With nothing owed it is a DEPOSIT: a receipt (so the cash register sees it), never a sale.
+ * With nothing owed it is a DEPOSIT: a receipt, never a sale.
  */
 export async function depositToWallet(req, customerId, input) {
     const amount = priceInput(input.amount, "amount", { emptyIsZero: false });
@@ -153,7 +153,7 @@ export async function payFromWallet(req, customerId, input) {
     return result;
 }
 
-/** Give unused wallet money back to the customer (cash or another method). */
+/** Give unused wallet money back to the customer (by any payment method). */
 export async function refundFromWallet(req, customerId, input) {
     const amount = priceInput(input.amount, "amount", { emptyIsZero: false });
     if (amount <= 0) throw badRequest("Enter the amount to refund", { fields: { amount: "Must be more than 0" } });
@@ -163,7 +163,7 @@ export async function refundFromWallet(req, customerId, input) {
     const customer = await loadCustomer(customerId);
     const tx = await inTransaction(async (session) => {
         await Customer.updateOne({ _id: customer._id }, { $inc: { totalPaid: -amount } }, { session });
-        const t = await takeFromWallet(req, customer, amount, session, { type: "REFUND", method: input.method, cashOut: input.method === "cash" ? amount : 0, reference: input.reference ?? "", reason: input.reason, idempotencyKey: input.idempotencyKey ?? null });
+        const t = await takeFromWallet(req, customer, amount, session, { type: "REFUND", method: input.method, cashOut: amount, reference: input.reference ?? "", reason: input.reason, idempotencyKey: input.idempotencyKey ?? null });
         await recordActivity(activity(req, customer._id, "wallet.refund", { newValue: { amount: priceFromMinor(amount), method: input.method, wallet: priceFromMinor(t.balanceAfter) }, reason: input.reason }), session);
         return t.toObject();
     });

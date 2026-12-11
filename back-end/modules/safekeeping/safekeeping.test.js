@@ -18,7 +18,7 @@ const ok = (r, status) => {
     return r.body.data;
 };
 const newOwner = async (c, name = "Ahmed Cali", phone = "0615000001") => ok(await c.post("/api/safekeeping/owners").send({ name, phone }), 201).owner;
-const tx = (c, owner, body) => c.post(`/api/safekeeping/owners/${owner.id}/transactions`).send({ method: "cash", ...body });
+const tx = (c, owner, body) => c.post(`/api/safekeeping/owners/${owner.id}/transactions`).send({ method: "evc_plus", ...body });
 const profile = async (c, owner) => ok(await c.get(`/api/safekeeping/owners/${owner.id}`)).owner;
 const balances = async (c, owner) => {
     const o = await profile(c, owner);
@@ -61,16 +61,12 @@ describe("safekeeping funds", () => {
         const s = ok(await c.get("/api/safekeeping/summary"));
         assert.deepEqual([s.liability, s.held, s.usedOutstanding, s.activeOwners, s.transfersCount], [800, 800, 0, 1, 1]);
         assert.deepEqual(s.totals, { received: 1500, returned: 400, transferred: 300, used: 200, repaid: 200, adjustments: 0 });
-        assert.deepEqual(s.heldByMethod, [{ method: "cash", amount: 800 }], "where the money is");
+        assert.deepEqual(s.heldByMethod, [{ method: "evc_plus", amount: 800 }], "where the money is");
 
         const list = ok(await c.get(`/api/safekeeping/transactions?ownerId=${ahmed.id}`));
         assert.equal(list.items.length, 6);
         assert.ok(list.items.every((t) => /^SK-\d{6}$/.test(t.reference)));
         await reconciled(c);
-
-        // Safekeeping cash is in the drawer, but it's not business money.
-        const day = ok(await c.get("/api/cash/daily"));
-        assert.deepEqual([day.cash.safekeepingIn, day.cash.safekeepingOut], [1500, 700]);
     });
 
     test("can't pay out more than is held; business use must be repaid first", async () => {

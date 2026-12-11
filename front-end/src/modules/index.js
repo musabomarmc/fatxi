@@ -5,6 +5,8 @@ import purchases from "./purchases/index.jsx";
 import reports from "./reports/index.jsx";
 import sales from "./sales/index.jsx";
 import support from "./support/index.jsx";
+import partnerships from "./partnerships/index.jsx";
+import finance from "./finance/index.jsx";
 
 /**
  * Optional front-end modules. Each module is a folder exporting a definition:
@@ -24,4 +26,4 @@ import support from "./support/index.jsx";
  * Register it in MODULES below. A module that the server hasn't enabled is hidden from
  * navigation and search, and its routes render "not found".
  */
-export const MODULES = [products, sales, purchases, expenses, safekeeping, reports, support];
+export const MODULES = [products, sales, purchases, expenses, safekeeping, partnerships, finance, reports, support];

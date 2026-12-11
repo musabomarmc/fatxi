@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Calendar, CalendarClock, Copy, FileText, PackageCheck, PackageOpen, Phone, Printer, User, UserPlus, X } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
@@ -191,7 +192,7 @@ export function ReceivePaymentForm({ customer, preselect = [], onDone, onCancel,
     const { data: inv } = useApiQuery(`/customers/${customer.id}/invoices${qs({ status: "open", limit: 200 })}`, { staleMs: 2_000 });
     const open = useMemo(() => inv?.items ?? [], [inv]);
     const [amount, setAmount] = useState(() => (preselect.length ? String(r2(preselect.reduce((s, x) => s + x.balanceDue, 0))) : customer.debt > 0 ? String(customer.debt) : ""));
-    const [method, setMethod] = useState("cash");
+    const [method, setMethod] = useState(DEFAULT_METHOD);
     const [paidAt, setPaidAt] = useState(isoDay(0));
     const [reference, setReference] = useState("");
     const [notes, setNotes] = useState("");

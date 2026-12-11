@@ -129,19 +129,22 @@ export function CustomerCard({ c, debts, onOpen, index = 0 }) {
             <span className={cn("h-1 w-full", debts ? STRIP[state] : STRIP.new)} aria-hidden />
             <span className="pointer-events-none absolute -top-12 -right-12 size-32 rounded-full bg-accent opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-15" aria-hidden />
             <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-start gap-3">
-                    <Avatar name={c.name} className="transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3" />
-                    <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-1.5 font-semibold [overflow-wrap:anywhere] text-fg">
-                            {c.name}
-                            {c.isSystem && <Badge tone="info">{t("common.systemRecord")}</Badge>}
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-sm text-fg-muted">
-                            <Phone className="size-3.5" aria-hidden />
-                            {c.phone || "—"}
-                        </p>
+                {/* The badge drops under the name when both don't fit (Somali labels are long). */}
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    <div className="flex min-w-0 grow basis-44 items-start gap-3">
+                        <Avatar name={c.name} className="transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3" />
+                        <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-1.5 font-semibold [overflow-wrap:anywhere] text-fg">
+                                {c.name}
+                                {c.isSystem && <Badge tone="info">{t("common.systemRecord")}</Badge>}
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1 text-sm text-fg-muted">
+                                <Phone className="size-3.5 shrink-0" aria-hidden />
+                                {c.phone || "—"}
+                            </p>
+                        </div>
                     </div>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="flex max-w-full flex-wrap gap-1">
                         <AccountBadge customer={c} />
                         {debts && <StatusBadge status={c.status} />}
                     </span>

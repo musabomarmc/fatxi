@@ -63,7 +63,9 @@ export const permissionsForRole = (role) => [...(rolePermissions.get(role) ?? []
  * What a new employee starts with when no permissions are chosen: by default everything an employee
  * may be granted (modules provide the list). Admins can narrow it at any time.
  */
+/** @type {() => string[]} */
 let employeeDefaults = () => [];
+/** @param {() => string[]} fn */
 export const setDefaultEmployeePermissions = (fn) => {
     employeeDefaults = fn;
 };

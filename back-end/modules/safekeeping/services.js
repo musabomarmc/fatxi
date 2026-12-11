@@ -289,7 +289,7 @@ export async function createTransaction(req, ownerId, input) {
     const direction = type === "ADJUSTMENT" ? (input.direction === -1 ? -1 : 1) : 1;
 
     // What each kind of transaction must say.
-    if (type !== "ADJUSTMENT" && !input.method) throw badRequest("Choose how the money moves (cash, bank…)", { fields: { method: "Required" } });
+    if (type !== "ADJUSTMENT" && !input.method) throw badRequest("Choose how the money moves (EVC Plus, bank…)", { fields: { method: "Required" } });
     if (type === "TRANSFER") {
         if (!input.recipient?.name?.trim()) throw badRequest("Enter who receives the money", { fields: { "recipient.name": "Required" } });
         if (!input.authorization?.method) throw badRequest("Record how the owner gave this instruction", { fields: { "authorization.method": "Required" } });

@@ -35,7 +35,7 @@ npm run dev                           # API → http://localhost:4000 · web →
 Then in `.env` set at least:
 
 ```ini
-MODULES=products,sales,purchases,expenses,reports,safekeeping   # the shop's business modules
+MODULES=products,sales,purchases,expenses,reports,safekeeping,partnerships,finance   # the shop's business modules
 FEATURE_REGISTRATION=false                                       # staff are invited; customers are created by staff
 ```
 

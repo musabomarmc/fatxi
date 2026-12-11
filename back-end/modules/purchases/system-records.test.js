@@ -56,7 +56,7 @@ describe("Walking Customer", () => {
         assert.equal((await admin.c.put(`/api/customers/${w.id}/rules`).send({ creditAllowed: true })).status, 400);
         assert.equal((await admin.c.put(`/api/customers/${w.id}/rules`).send({ debtLimit: 100 })).status, 400);
         assert.equal((await admin.c.post(`/api/customers/${w.id}/login`).send({ enabled: true, email: "walk@example.com" })).status, 400);
-        assert.equal((await admin.c.post("/api/payments").send({ customerId: w.id, amount: 10, method: "cash" })).status, 400);
+        assert.equal((await admin.c.post("/api/payments").send({ customerId: w.id, amount: 10, method: "evc_plus" })).status, 400);
         assert.equal((await admin.c.patch(`/api/customers/${w.id}`).send({ address: "Bakaaraha" })).status, 200, "other details can still be edited");
     });
 

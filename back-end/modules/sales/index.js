@@ -5,6 +5,8 @@ import { Customer, CustomerActivity, CustomerNote, LedgerEntry, Payment, Sale, S
 import { SALES_ADMIN_ONLY, SALES_GRANTABLE, SALES_PERMISSION_GROUPS } from "./permissions.js";
 import { customersRouter, financeRouter, myRouter, ordersRouter, paymentsRouter, portalRouter, salesRouter } from "./routes.js";
 import { startReminderScheduler } from "./services/agreements.service.js";
+import { startPendingExpiryScheduler } from "./services/pendingExpiry.service.js";
+import { startOrderExpiryScheduler } from "./services/orders.service.js";
 import { OrderRequest, PaymentAgreement } from "./models.js";
 
 /**
@@ -20,6 +22,10 @@ registerPermissionGroups(SALES_PERMISSION_GROUPS);
 
 // Reminders for promised payments (hourly). Never in tests — they call runAgreementReminders directly.
 if (!env.isTest) startReminderScheduler();
+// Pending invoices not completed within 7 days are deleted (hourly). Tests call deleteExpiredPendingSales directly.
+if (!env.isTest) startPendingExpiryScheduler();
+// Order requests nobody answers within 7 days are rejected and reported to the admins (hourly).
+if (!env.isTest) startOrderExpiryScheduler();
 
 if (mongoose.connection.db) {
     await Promise.all([Customer, Sale, Payment, LedgerEntry, SaleReturn, SalesSettings, CustomerNote, CustomerActivity, PaymentAgreement, OrderRequest].map((m) => m.init()));
@@ -54,6 +60,7 @@ export default {
     auditActions: {
         "customers.create": "Customer created",
         "customers.update": "Customer details changed",
+        "customers.discount.update": "Customer discount changed",
         "customers.archive": "Customer archived",
         "customers.restore": "Customer restored",
         "sales.create": "Sale recorded",

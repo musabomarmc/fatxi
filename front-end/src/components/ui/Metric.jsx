@@ -5,7 +5,7 @@ import { Card } from "./Card.jsx";
 import { CountUp } from "./Charts.jsx";
 import { Skeleton } from "./Feedback.jsx";
 
-const TONES = ["neutral", "accent", "success", "warning", "danger", "info", "purple"];
+const TONES = ["neutral", "accent", "success", "warning", "danger", "info", "purple", "profit", "gold", "teal"];
 
 /**
  * A colourful statistic card: gradient icon tile, a colour bar along the top, a soft glow, a lift on

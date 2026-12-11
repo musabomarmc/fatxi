@@ -38,7 +38,7 @@ describe("account status", () => {
         const pending = await sell(admin.c, rice, customer.id, 1, 0, { complete: false });
         assert.equal(pending.status, 403, "no pending invoices either");
 
-        assert.equal((await admin.c.post("/api/payments").send({ customerId: customer.id, amount: 40, method: "cash" })).status, 201, "existing debt stays payable");
+        assert.equal((await admin.c.post("/api/payments").send({ customerId: customer.id, amount: 40, method: "evc_plus" })).status, 201, "existing debt stays payable");
         assert.equal((await account(admin.c, customer.id)).debt, 60, "history and debt unchanged");
 
         await rules(admin.c, customer.id, { accountStatus: "active", reason: "Sorted out" });

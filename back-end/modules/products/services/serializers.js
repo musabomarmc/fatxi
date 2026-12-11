@@ -2,6 +2,7 @@ import { publicFileUrl } from "../../../services/file.service.js";
 import { breakdown } from "../lib/packaging.js";
 import { costExact, costFromUnits, priceFromMinor } from "../lib/money.js";
 import { isExpired } from "../lib/allocation.js";
+import { autoDeleteAt } from "../lib/recycleBin.js";
 
 const id = (v) => (v ? String(v._id ?? v) : null);
 
@@ -48,6 +49,7 @@ export function toProduct(p, vis, extra = {}) {
         archivedAt: p.archivedAt ?? null,
         archivedBy: id(p.archivedBy),
         deletedAt: p.isArchived ? p.archivedAt ?? null : null,
+        autoDeleteAt: p.isArchived ? autoDeleteAt(p.archivedAt) : null, // the Recycle Bin empties itself after 30 days
         deletedBy: p.isArchived && p.archivedBy ? { id: id(p.archivedBy), name: p.archivedByName ?? null } : null,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,

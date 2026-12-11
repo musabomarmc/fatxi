@@ -71,14 +71,12 @@ words below so the same thing has the same name everywhere.
 | Base unit · Unit | halbeegga aasaasiga ah · halbeeg |
 | Expired · Expiring soon | dhacay · dhowaan dhacaya |
 | Out of stock | kaydka ka dhammaaday (short badge: Dhammaaday) |
-| Invoice · Receipt | qaansheeg · rasiid |
+| Invoice · Receipt | boono · rasiid |
 | Customer · Supplier | macmiil · alaab-keene |
 | Customer Wallet | Jeebka Macmiilka |
 | Payment agreement | heshiis lacag-bixin |
 | Overdue | waqtigii ka dhaafay |
 | Pending | sugaya |
-| Cash (payment method) | Kaash |
-| Cash register / drawer · Cash session | sanduuqa lacagta · wareegga sanduuqa |
 | Expenses | kharashyada |
 | Archive / archived | xaree / la xareeyay |
 | Recycle Bin | sanduuqa qashinka |

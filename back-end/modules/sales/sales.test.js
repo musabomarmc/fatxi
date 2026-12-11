@@ -21,7 +21,7 @@ async function shop() {
 const newCustomer = async (c, name = "Hodan Ali", phone = "+252 61 555 0101") => (await c.post("/api/customers").send({ name, phone })).body.data.customer;
 const sell = (c, rice, customerId, bags, paid, extra = {}) =>
     c.post("/api/sales").send({ customerId, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: bags }], amountPaid: paid, ...extra });
-const pay = (c, customerId, amount, extra = {}) => c.post("/api/payments").send({ customerId, amount, method: "cash", ...extra });
+const pay = (c, customerId, amount, extra = {}) => c.post("/api/payments").send({ customerId, amount, method: "evc_plus", ...extra });
 const account = async (c, id) => (await c.get(`/api/customers/${id}`)).body.data.customer;
 
 describe("customer debts — the required scenarios", () => {

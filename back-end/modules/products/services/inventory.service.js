@@ -387,7 +387,7 @@ export async function removeStockInSession(req, plan, input, session, warehouseI
  * Put sold stock back INSIDE the caller's transaction (used by the Sales module for returns and
  * cancelled sales). The units go back into the same batches the sale took them from (so expiry dates
  * stay true), never more than was taken from each batch, at the cost they left with.
- * @param {{ saleMovementId: any, quantity: number, referenceNumber?: string, notes?: string }} input quantity = units of the sold packaging
+ * @param {{ saleMovementId: any, quantity: number, referenceNumber?: string, notes?: string, logActivity?: boolean }} input quantity = units of the sold packaging; logActivity: false skips the staff activity log
  */
 export async function returnSaleStockInSession(req, input, session) {
     const original = await InventoryMovement.findById(input.saleMovementId).session(session).lean();
@@ -449,7 +449,7 @@ export async function returnSaleStockInSession(req, input, session) {
         ],
         { session }
     );
-    await recordActivity(
+    if (input.logActivity !== false) await recordActivity(
         req,
         { action: ACTIONS.SALE_RETURN, product: original.product, productName: original.productName, levelName: original.level.levelName, quantity: input.quantity, previousValue: { quantity: balance.quantity }, newValue: { quantity: next.quantity }, movement: movementId, notes: input.notes ?? "" },
         { session }

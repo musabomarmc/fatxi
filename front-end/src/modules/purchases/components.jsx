@@ -2,6 +2,7 @@
  * Shared parts of the Purchases module: status badge, supplier form and picker, pay-supplier form,
  * and refreshAll() to reload purchase data after a change.
  */
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Phone, Search, Truck, X } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
@@ -253,7 +254,7 @@ export function PaySupplierForm({ supplier, preselect = [], onDone, onCancel }) 
     const { data: inv } = useApiQuery(`/purchases${qs({ supplierId: supplier.id, status: "open", limit: 200 })}`, { staleMs: 2_000 });
     const open = useMemo(() => [...(inv?.items ?? [])].reverse(), [inv]);
     const [amount, setAmount] = useState(() => (preselect.length ? String(r2(preselect.reduce((s, x) => s + x.balanceDue, 0))) : supplier.owed > 0 ? String(supplier.owed) : ""));
-    const [method, setMethod] = useState("cash");
+    const [method, setMethod] = useState(DEFAULT_METHOD);
     const [paidAt, setPaidAt] = useState(isoDay(0));
     const [reference, setReference] = useState("");
     const [notes, setNotes] = useState("");

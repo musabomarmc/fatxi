@@ -19,7 +19,7 @@ async function owes1000() {
     const sale = (await admin.c.post("/api/sales").send({ customerId: customer.id, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: 40 }], amountPaid: 0 })).body.data.sale;
     return { admin, rice, customer, sale };
 }
-const pay = (c, customerId, amount, extra = {}) => c.post("/api/payments").send({ customerId, amount, method: "cash", ...extra });
+const pay = (c, customerId, amount, extra = {}) => c.post("/api/payments").send({ customerId, amount, method: "evc_plus", ...extra });
 const debt = async (c, id) => (await c.get(`/api/customers/${id}`)).body.data.customer.debt;
 const agreements = async (c, id) => (await c.get(`/api/customers/${id}/agreements`)).body.data;
 

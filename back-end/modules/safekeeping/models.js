@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { ALL_METHODS } from "../../../shared/paymentMethods.js";
 import { appendOnly } from "../../models/appendOnly.js";
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -16,7 +17,6 @@ const { ObjectId } = mongoose.Schema.Types;
  * owner are a cache kept in the same database transaction and checked by GET /safekeeping/reconcile.
  */
 
-export const SK_METHODS = ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"];
 export const SK_TYPES = ["DEPOSIT", "WITHDRAWAL", "TRANSFER", "BUSINESS_USE", "BUSINESS_REPAY", "ADJUSTMENT", "REVERSAL"];
 export const SK_STATUSES = ["pending_authorization", "pending_payment", "completed", "rejected", "cancelled", "reversed"];
 export const SK_ACCOUNTS = ["HELD", "LIABILITY", "BUSINESS_USE"];
@@ -66,7 +66,7 @@ const transactionSchema = new mongoose.Schema(
         type: { type: String, enum: SK_TYPES, required: true },
         direction: { type: Number, enum: [1, -1], default: 1 }, // ADJUSTMENT: +1 adds to what is owed, −1 removes
         amount: { type: Number, required: true, min: 1 },
-        method: { type: String, enum: [...SK_METHODS, null], default: null },
+        method: { type: String, enum: [...ALL_METHODS, null], default: null },
         status: { type: String, enum: SK_STATUSES, required: true },
 
         depositorName: { type: String, default: "" }, // DEPOSIT: who handed the money over

@@ -3,7 +3,7 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { CalendarClock, StickyNote, UserCog, UserRound, KeyRound, AlertTriangle, BadgeCheck, CalendarX2, Coins, FileText, HandCoins, History, Pencil, Plus, ReceiptText, ShoppingCart, UserPlus, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, Printer, CalendarClock, StickyNote, UserCog, UserRound, KeyRound, AlertTriangle, BadgeCheck, CalendarX2, Coins, FileText, HandCoins, History, Pencil, Percent, Plus, ReceiptText, ShoppingCart, UserPlus, Users, Wallet } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
 import { invalidate, useAction, useApiQuery, useDebounce, useDocumentTitle } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";
@@ -16,7 +16,7 @@ import { StatCard } from "../products/components.jsx";
 import { CustomerFormDialog, InvoiceCard, InvoiceGrid, ReceivePaymentForm } from "./components.jsx";
 import { CustomerInsights } from "./Insights.jsx";
 import { AgreementBanner, AgreementCard, AgreementDialog, RemoveAgreementDialog, UpcomingPanel, useAgreements } from "./DebtManagement.jsx";
-import { AccountRulesBanner, ActivityPanel, DebtDialog, ManageCustomerDialog, NotesPanel, OverviewCards } from "./CustomerManage.jsx";
+import { AccountRulesBanner, ActivityPanel, CustomerDiscountDialog, DebtDialog, ManageCustomerDialog, NotesPanel, OverviewCards } from "./CustomerManage.jsx";
 import { useMoney, useT } from "./shared.js";
 import { CustomerHero, CustomerPaymentCard, RecentInvoices } from "./CustomerProfileParts.jsx";
 import { CustomerWalletPanel } from "./CustomerWallet.jsx";
@@ -182,6 +182,7 @@ export function CustomerProfile() {
     const [invoiceFilter, setInvoiceFilter] = useState("all");
     const [editing, setEditing] = useState(false);
     const [managing, setManaging] = useState(false);
+    const [discounting, setDiscounting] = useState(false);
     const [debtOf, setDebtOf] = useState(null); // invoice whose due date / note is being set
     const [paying, setPaying] = useState(null); // null | [] | [sales]
     const [agreementEdit, setAgreementEdit] = useState(false);
@@ -206,6 +207,7 @@ export function CustomerProfile() {
             ? [
                   { value: "invoices", label: t("debt.tabs.invoices"), icon: FileText },
                   { value: "debt", label: t("debt.tabs.debt"), icon: Wallet },
+                  { value: "transactions", label: t("debt.tabs.transactions"), icon: ArrowLeftRight },
                   { value: "wallet", label: t("wallet.title"), icon: Wallet, count: c.wallet > 0 ? 1 : 0 },
                   { value: "payments", label: t("debt.tabs.payments"), icon: ReceiptText },
                   { value: "upcoming", label: t("debt.tabs.upcoming"), icon: CalendarClock, count: active && ["due", "overdue"].includes(active.state) ? 1 : 0 },
@@ -225,6 +227,11 @@ export function CustomerProfile() {
                         {can("customers:restrict") && !c.isSystem && (
                             <Button leftIcon={UserCog} onClick={() => setManaging(true)}>
                                 {t("account.manage")}
+                            </Button>
+                        )}
+                        {can("customers:discount") && !c.isSystem && (
+                            <Button variant="secondary" leftIcon={Percent} onClick={() => setDiscounting(true)}>
+                                {t("customers.discountTitle")} · {c.discountPercent ?? 0}%
                             </Button>
                         )}
                         {can("customers:edit") && (
@@ -325,11 +332,18 @@ export function CustomerProfile() {
                             </div>
                             <InvoicesTable customerId={c.id} status="open" selectable={canPay} selected={selected} onSelect={setSelected} onDebt={setDebtOf} emptyText={t("profile.noOpen")} />
                         </Card>
-                        <Card>
-                            <p className="border-b border-line px-5 py-3 text-sm font-semibold text-fg">{t("profile.ledger")}</p>
-                            <LedgerTable customerId={c.id} />
-                        </Card>
                     </div>
+                )}
+                {tab === "transactions" && (
+                    <Card>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+                            <p className="text-sm font-semibold text-fg">{t("debt.transactionStatement")}</p>
+                            <Button size="sm" variant="secondary" leftIcon={Printer} to={`/customers/${c.id}/statement?print=1`}>
+                                {t("common.print")}
+                            </Button>
+                        </div>
+                        <LedgerTable customerId={c.id} />
+                    </Card>
                 )}
                 {tab === "wallet" && <CustomerWalletPanel customer={c} onChanged={refresh} />}
                 {tab === "payments" && (
@@ -356,6 +370,7 @@ export function CustomerProfile() {
 
             {editing && <CustomerFormDialog open customer={c} onClose={() => setEditing(false)} onSaved={() => reload()} />}
             {managing && <ManageCustomerDialog open customer={c} onClose={() => setManaging(false)} onSaved={() => reload()} />}
+            {discounting && <CustomerDiscountDialog open customer={c} onClose={() => setDiscounting(false)} onSaved={() => reload()} />}
             {debtOf && <DebtDialog open customerId={c.id} sale={debtOf} onClose={() => setDebtOf(null)} onDone={() => reload()} />}
             {agreementEdit && <AgreementDialog open customerId={c.id} agreement={active} onClose={() => setAgreementEdit(false)} onDone={refresh} />}
             {agreementRemove && <RemoveAgreementDialog open customerId={c.id} onClose={() => setAgreementRemove(false)} onDone={refresh} />}

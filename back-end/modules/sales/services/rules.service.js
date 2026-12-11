@@ -5,6 +5,7 @@ import { priceFromMinor, priceToMinor } from "../../products/lib/money.js";
 import { displayName, inTransaction } from "../../products/services/common.js";
 import { CUSTOMER_STATUSES, Customer, CustomerActivity, CustomerNote, NOTE_KINDS, Sale } from "../models.js";
 import { guardSystemCustomer, isWalkInSale } from "./system.js";
+import { cleanPercent } from "./discount.service.js";
 
 /**
  * Per-customer account rules, enforced on the server wherever a purchase or new debt happens:
@@ -130,6 +131,28 @@ export async function updateRules(req, customerId, input) {
         return { customer: c.toObject(), changes: entries };
     });
     await audit(req, "customers.rules.update", { meta: { customer: String(customerId), changes: result.changes.map((e) => ({ field: e.field, from: e.previousValue, to: e.newValue })), reason } });
+    return result.customer;
+}
+
+/**
+ * Set the customer's discount: a percentage of each product's profit margin (0 = no discount).
+ * Recorded in the customer's activity with the previous and new value.
+ */
+export async function setDiscount(req, customerId, { percent, reason = "" }) {
+    const next = cleanPercent(percent);
+    const why = String(reason ?? "").trim();
+    const result = await inTransaction(async (session) => {
+        const c = await Customer.findById(customerId).session(session);
+        if (!c) throw notFound("Customer not found");
+        guardSystemCustomer(c, "discount");
+        const before = Number(c.discountPercent) || 0;
+        if (before === next) throw badRequest("Nothing was changed.");
+        c.discountPercent = next;
+        await c.save({ session });
+        await recordActivity(activity(req, c._id, "rules.change", { field: "discountPercent", previousValue: before, newValue: next, reason: why }), session);
+        return { customer: c.toObject(), before };
+    });
+    await audit(req, "customers.discount.update", { meta: { customer: String(customerId), from: result.before, to: next, reason: why } });
     return result.customer;
 }
 

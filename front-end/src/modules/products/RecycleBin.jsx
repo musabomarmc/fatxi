@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArchiveRestore, Eye, FolderX, Package, Tags, Trash2 } from "lucide-react";
+import { ArchiveRestore, Eye, FolderX, Hourglass, Package, Tags, Trash2 } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
-import { invalidate, useApiQuery, useDebounce, useDocumentTitle } from "../../hooks/index.js";
+import { invalidate, useApiQuery, useDebounce, useDocumentTitle, useNow } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";
 import { useFormat } from "../../providers/PreferencesProvider.jsx";
 import { useToast } from "../../providers/ToastProvider.jsx";
@@ -11,6 +11,38 @@ import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Pagi
 import { ProductThumb } from "./components.jsx";
 import { packedText } from "./shared.js";
 import { tx } from "../../i18n/tx.js";
+import { cn } from "../../lib/utils.js";
+
+/** Items are deleted automatically this many days after they were deleted (the server's rule). */
+const BIN_DAYS = 30;
+const DAY = 86_400_000;
+
+/**
+ * How long until an item leaves the Recycle Bin for good: a countdown badge and a bar that fills up.
+ * `blocked` = the server will keep it anyway (say why).
+ */
+function AutoDelete({ at, blocked }) {
+    const now = useNow();
+    if (!at) return null;
+    const left = Math.max(0, Math.ceil((new Date(at).getTime() - now) / DAY));
+    const used = Math.min(100, ((BIN_DAYS - left) / BIN_DAYS) * 100);
+    const tone = blocked ? "neutral" : left <= 3 ? "danger" : left <= 7 ? "warning" : "info";
+    return (
+        <div className={cn("rounded-xl border border-line p-3", `tone-${tone}`)}>
+            <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="inline-flex items-center gap-1.5 text-fg-muted">
+                    <Hourglass className="size-4" aria-hidden />
+                    {tx("Deleted automatically")}
+                </span>
+                <Badge tone={tone}>{blocked ? tx("On hold") : left === 0 ? tx("Today") : left === 1 ? tx("In 1 day") : tx("In {{n}} days", { n: left })}</Badge>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <span className="block h-full rounded-full bg-[linear-gradient(90deg,var(--tone),var(--tone-2))]" style={{ width: `${used}%` }} />
+            </div>
+            {blocked && <p className="mt-2 text-xs text-fg-muted">{blocked}</p>}
+        </div>
+    );
+}
 
 /**
  * Recycle Bin: deleted products and deleted categories, restorable. The super admin alone can delete
@@ -25,7 +57,7 @@ export default function RecycleBin() {
     const tab = seesCategories && (params.get("tab") === "categories" || !seesProducts) ? "categories" : "products";
     return (
         <div>
-            <PageHeader title={tx("Recycle Bin")} description={tx("Deleted products and categories. They keep their history and can be restored. Only the super admin can delete them permanently.")} />
+            <PageHeader title={tx("Recycle Bin")} description={tx("Deleted products and categories. They keep their history and can be restored. Anything here is deleted permanently 30 days after it was deleted; the super admin can also delete it sooner.")} />
             {seesProducts && seesCategories && (
                 <Segmented
                     className="mb-5"
@@ -138,6 +170,9 @@ function BinCard({ p, busy, canRestore, canPurge, onRestore, onPurge }) {
                 <Row label={tx("Deleted")}>{p.deletedAt ? fmt.dateTime(p.deletedAt) : "—"}</Row>
                 <Row label={tx("Deleted by")}>{p.deletedBy?.name ?? "—"}</Row>
             </dl>
+            <div className="mt-3">
+                <AutoDelete at={p.autoDeleteAt} blocked={stockNow > 0 ? tx("It still has stock, so it stays until the stock is adjusted to zero.") : null} />
+            </div>
 
             <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 {canRestore && (
@@ -258,6 +293,9 @@ function CategoryBin() {
                                 <Row label={tx("Deleted")}>{c.deletedAt ? fmt.dateTime(c.deletedAt) : "—"}</Row>
                                 <Row label={tx("Deleted by")}>{c.deletedBy?.name ?? "—"}</Row>
                             </dl>
+                            <div className="mt-3">
+                                <AutoDelete at={c.autoDeleteAt} blocked={c.productCount ? tx("Deleted products still belong to it, so it stays until they are gone.") : null} />
+                            </div>
                             <div className="mt-auto flex flex-wrap gap-2 pt-4">
                                 {can("categories:manage") && (
                                     <Button size="sm" leftIcon={ArchiveRestore} loading={busyId === c.id} onClick={() => restore(c)}>

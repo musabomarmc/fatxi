@@ -29,7 +29,7 @@ export function ReturnToSupplierDialog({ purchase: p, cancel = false, onClose, o
             ? { cancel: true, refundMethod, reason, idempotencyKey: key }
             : { items: p.items.map((_, i) => ({ itemIndex: i, quantity: n(i) })).filter((x) => x.quantity > 0), refundMethod, reason, idempotencyKey: key };
         const res = await api.post(`/purchases/${p.id}/returns`, body);
-        ["/purchases", "/suppliers", "/supplier-payments", "/products", "/inventory", "/reports", "/expenses", "/cash"].forEach(invalidate);
+        ["/purchases", "/suppliers", "/supplier-payments", "/products", "/inventory", "/reports", "/expenses"].forEach(invalidate);
         toast.success(t("preturn.done"), `${res.purchaseReturn.returnNumber} · ${money(res.purchaseReturn.amount)}`);
         onDone?.();
         onClose();

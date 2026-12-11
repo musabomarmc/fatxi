@@ -57,6 +57,18 @@ describe("formatters respect preferences", () => {
         expect(f.date("2026-01-01T20:00:00Z")).toBe("2026-01-02");
         expect(f.time("2026-01-01T20:00:00Z")).toBe("05:00");
     });
+    test("Somali relative times and dates don't depend on the browser's Intl data", () => {
+        const f = makeFormatters({ timezone: "UTC" }, "so");
+        const ago = (minutes) => f.relative(new Date(Date.now() - minutes * 60_000));
+        expect(ago(0)).toBe("hadda");
+        expect(ago(10)).toBe("10 daqiiqo ka hor");
+        expect(ago(60)).toBe("1 saac ka hor");
+        expect(ago(180)).toBe("3 saacadood ka hor");
+        expect(ago(24 * 60)).toBe("shalay");
+        expect(ago(14 * 24 * 60)).toBe("2 toddobaad ka hor");
+        expect(f.relative(new Date(Date.now() + 5 * 3600_000))).toBe("5 saacadood kadib");
+        expect(f.date("2026-12-09T10:00:00Z")).toBe("9 Dis 2026");
+    });
     test("invalid values render a dash instead of crashing", () => {
         expect(makeFormatters().date("not a date")).toBe("—");
     });

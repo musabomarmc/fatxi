@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { Ban, Download, Plus, Receipt, Settings2, Tags, Wallet } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
@@ -11,7 +12,7 @@ import { cn } from "../../lib/utils.js";
 import { METHODS, downloadCsv, isoDay, newIdempotencyKey, presetRange, useMoney, useT } from "./shared.js";
 import { tx } from "../../i18n/tx.js";
 
-export const refreshMoney = () => ["/expenses", "/cash"].forEach(invalidate);
+export const refreshMoney = () => invalidate("/expenses");
 
 /** Colours for the category split (brand glow first). */
 const SPLIT = ["var(--brand-blue)", "var(--brand-cyan)", "var(--brand-violet)", "var(--brand-magenta)", "oklch(0.7 0.15 60)", "var(--fg-subtle)"];
@@ -217,7 +218,7 @@ export function ExpenseDialog({ categories, onClose, onSaved }) {
     const t = useT();
     const toast = useToast();
     const money = useMoney();
-    const [v, setV] = useState({ categoryId: "", amount: "", method: "cash", spentAt: isoDay(0), description: "", payee: "", reference: "" });
+    const [v, setV] = useState({ categoryId: "", amount: "", method: DEFAULT_METHOD, spentAt: isoDay(0), description: "", payee: "", reference: "" });
     const [key] = useState(newIdempotencyKey);
     const set = (k) => (e) => setV((s) => ({ ...s, [k]: e.target.value }));
     const save = useAction(async () => {
@@ -276,7 +277,6 @@ export function ExpenseDialog({ categories, onClose, onSaved }) {
                 <Field label={t("reference")} optional>
                     <Input value={v.reference} onChange={set("reference")} maxLength={80} />
                 </Field>
-                {v.method === "cash" && <p className="text-xs text-fg-muted sm:col-span-2">{t("cashNote")}</p>}
             </form>
         </Dialog>
     );

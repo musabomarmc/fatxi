@@ -25,4 +25,3 @@ export const PURCHASES_PERMISSION_GROUPS = [
 ];
 
 export const PURCHASES_GRANTABLE = PURCHASES_PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.id));
-export const SUPPLIER_PAYMENT_METHODS = ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"];

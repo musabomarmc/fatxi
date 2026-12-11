@@ -31,9 +31,9 @@ describe("business dashboard", () => {
         ok(await c.post("/api/sales").send({ customerId: ali.id, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: 4 }], amountPaid: 60 })); // 100, 40 on credit
         ok(await c.post("/api/sales").send({ items: [{ productId: oil.id, levelId: level(oil, "Bottle"), quantity: 10 }], amountPaid: 40 })); // walk-in, paid
         ok(await c.post("/api/payments").send({ customerId: ali.id, amount: 20, method: "evc_plus" }));
-        ok(await c.post(`/api/customers/${hodan.id}/wallet/deposit`).send({ amount: 30, method: "cash" }));
+        ok(await c.post(`/api/customers/${hodan.id}/wallet/deposit`).send({ amount: 30, method: "evc_plus" }));
         const rent = ok(await c.get("/api/expenses/categories")).items.find((x) => x.name === "Rent").id;
-        ok(await c.post("/api/expenses").send({ categoryId: rent, amount: 10, method: "cash" }));
+        ok(await c.post("/api/expenses").send({ categoryId: rent, amount: 10, method: "evc_plus" }));
         const sup = ok(await c.post("/api/suppliers").send({ name: "Bakaaro Traders" })).supplier;
         ok(await c.post("/api/purchases").send({ supplierId: sup.id, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: 10, unitCost: 15, expiresAt: inDays(200).slice(0, 10) }], amountPaid: 100 })); // 150, 50 owed
 

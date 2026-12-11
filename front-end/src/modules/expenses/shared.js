@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 export { useMoney, newIdempotencyKey, isoDay } from "../products/shared.js";
 export { presetRange, downloadCsv } from "../sales/shared.js";
 
-export const METHODS = ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"];
+export { PAYMENT_METHODS as METHODS } from "@shared/paymentMethods.js";
 
 /** Translation helper scoped to the expenses namespace. */
 export function useT() {

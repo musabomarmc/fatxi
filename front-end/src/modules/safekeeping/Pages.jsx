@@ -160,7 +160,7 @@ export function SafekeepingHome() {
     return (
         <div>
             <PageHeader
-                eyebrow={tx("Money & cash")}
+                eyebrow={tx("Money")}
                 title={tx("Safekeeping funds")}
                 description={tx("Money people leave with you to keep for them. It belongs to them — never revenue or profit — and every movement is recorded.")}
                 actions={

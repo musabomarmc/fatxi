@@ -1,7 +1,8 @@
 /**
  * Sales documents: invoice, payment receipt, customer statement and the sales list.
  */
-import { useState } from "react";
+import { isInvoiceLocked } from "@shared/invoiceRules.js";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Ban, CheckCircle2, CircleAlert, FileText, LayoutGrid, List, Pencil, Plus, Receipt, ShoppingCart, Undo2, User, Wallet, PackageOpen } from "lucide-react";
 import { qs } from "../../lib/api.js";
@@ -30,7 +31,7 @@ export function InvoiceView() {
     const t = useT();
     const { id } = useParams();
     const { state } = useLocation();
-    const { can } = useAuth();
+    const { can, user } = useAuth();
     const fmt = useFormat();
     const money = useMoney();
     const { data, error, reload } = useApiQuery(`/sales/${id}`, { staleMs: 3_000 });
@@ -59,7 +60,7 @@ export function InvoiceView() {
                         {t("stage.complete")}
                     </Button>
                 )}
-                {s.stage !== "cancelled" && s.status !== "returned" && can(s.completed ? "sales:edit" : "sales:sell") && (
+                {s.stage !== "cancelled" && s.status !== "returned" && can(s.completed ? "sales:edit" : "sales:sell") && (!isInvoiceLocked(s.createdAt) || user?.role === "super_admin") && (
                     <Button variant="secondary" leftIcon={Pencil} to={`/sales/${s.id}/edit`}>
                         {t("stage.edit")}
                     </Button>
@@ -321,8 +322,17 @@ export function StatementPage() {
     const t = useT();
     const { id } = useParams();
     const [range, setRange] = useState({ from: "", to: "" });
+    const [params] = useSearchParams();
     const { data, error, reload } = useApiQuery(`/customers/${id}/statement${qs(range)}`, { staleMs: 3_000 });
-    useDocumentTitle(t("statement.title"));
+    useDocumentTitle(t("debt.transactionStatement"));
+    // Opened with ?print=1 (the Print button on the customer's Transactions tab): print once loaded.
+    const printed = useRef(false);
+    useEffect(() => {
+        if (!data || printed.current || params.get("print") !== "1") return;
+        printed.current = true;
+        const timer = setTimeout(() => window.print(), 300);
+        return () => clearTimeout(timer);
+    }, [data, params]);
     if (error && !data) return <ErrorState error={error} onRetry={reload} />;
     if (!data) return <Skeleton className="h-96" />;
     const { customer: c, statement } = data;
@@ -334,7 +344,7 @@ export function StatementPage() {
             </PrintBar>
             <Card className="print:border-0 print:shadow-none">
                 <CardBody className="space-y-5 p-6 sm:p-8">
-                    <DocumentHeader title={t("statement.title")} date={new Date()} />
+                    <DocumentHeader title={t("debt.transactionStatement")} date={new Date()} />
                     <div className="flex flex-wrap justify-between gap-4 text-sm">
                         <div>
                             <p className="font-semibold text-fg">{c.name}</p>

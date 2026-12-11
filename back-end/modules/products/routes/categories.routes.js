@@ -10,6 +10,8 @@ import { Category, Product } from "../models/product.model.js";
 import { allow } from "../services/authz.js";
 import { displayName, inTransaction, ok, recordActivity } from "../services/common.js";
 import { idParam } from "./schemas.js";
+import { autoDeleteAt } from "../lib/recycleBin.js";
+import { purgeCategory } from "../services/recycleBin.service.js";
 
 /**
  * /api/product-categories
@@ -31,6 +33,7 @@ const serialize = (c, counts = new Map()) => ({
     inRecycleBin: c.isArchived,
     productCount: counts.get(String(c._id)) ?? 0,
     deletedAt: c.archivedAt ?? null,
+    autoDeleteAt: c.isArchived ? autoDeleteAt(c.archivedAt) : null,
     deletedBy: c.archivedByName ? { name: c.archivedByName } : null,
 });
 const nameField = z.string().trim().min(2, "Enter a category name").max(60);
@@ -134,14 +137,7 @@ router.post(
     requireRecentAuth,
     validate({ params: idParam, body: z.object({ confirmText: z.literal("PERMANENTLY DELETE", { message: "Type PERMANENTLY DELETE to confirm" }) }) }),
     async (req, res) => {
-        const c = await Category.findById(req.valid.params.id).lean();
-        if (!c) throw notFound("Category not found — it may already have been deleted permanently.");
-        if (!c.isArchived) throw conflict("Move this category to the Recycle Bin first.");
-        const still = await Product.countDocuments({ category: c._id });
-        if (still) throw new AppError(409, "CATEGORY_IN_USE", `${still} deleted product(s) in the Recycle Bin still belong to “${c.name}”. Delete those products permanently first, or restore the category.`, { productCount: still });
-        const r = await Category.deleteOne({ _id: c._id, isArchived: true });
-        if (r.deletedCount !== 1) throw conflict("This category was restored or deleted meanwhile.");
-        await recordActivity(req, { action: "category.purge", previousValue: { name: c.name, deletedAt: c.archivedAt, deletedBy: c.archivedByName }, newValue: { permanentlyDeleted: true } });
+        const c = await purgeCategory(req, req.valid.params.id);
         await audit(req, "security.purge", { meta: { kind: "category", id: String(c._id), name: c.name } });
         ok(res, { deleted: { id: String(c._id), name: c.name } });
     }

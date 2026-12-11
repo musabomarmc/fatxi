@@ -25,7 +25,7 @@ async function shop() {
 const sell = (c, rice, customerId, bags, paid, extra = {}) => c.post("/api/sales").send({ customerId, items: [{ productId: rice.id, levelId: level(rice, "Bag"), quantity: bags }], amountPaid: paid, ...extra });
 const wallet = async (c, id) => (await c.get(`/api/customers/${id}/wallet`)).body.data;
 const account = async (c, id) => (await c.get(`/api/customers/${id}`)).body.data.customer;
-const deposit = (c, id, amount, extra = {}) => c.post(`/api/customers/${id}/wallet/deposit`).send({ amount, method: "cash", ...extra });
+const deposit = (c, id, amount, extra = {}) => c.post(`/api/customers/${id}/wallet/deposit`).send({ amount, method: "evc_plus", ...extra });
 const reconciled = async (c) => assert.deepEqual((await c.get("/api/finance/reconcile")).body.data.mismatches, [], "ledger and balances agree");
 
 describe("Customer Wallet", () => {
@@ -88,7 +88,7 @@ describe("Customer Wallet", () => {
     test("a payment bigger than the debt: debt paid, the rest into the wallet (never lost)", async () => {
         const { admin, rice, cust } = await shop();
         await sell(admin.c, rice, cust.id, 4, 0); // owes 40
-        const p = (await admin.c.post("/api/payments").send({ customerId: cust.id, amount: 100, method: "cash" })).body.data.payment;
+        const p = (await admin.c.post("/api/payments").send({ customerId: cust.id, amount: 100, method: "evc_plus" })).body.data.payment;
         assert.equal(p.creditAdded, 60);
         const acc = await account(admin.c, cust.id);
         assert.deepEqual([acc.debt, acc.wallet], [0, 60]);
@@ -116,7 +116,7 @@ describe("Customer Wallet", () => {
         await reconciled(admin.c);
     });
 
-    test("use the wallet on chosen invoices (partial), refund unused money in cash, adjust with a reason", async () => {
+    test("use the wallet on chosen invoices (partial), refund unused money by EVC, adjust with a reason", async () => {
         const { admin, rice, cust } = await shop();
         const a = (await sell(admin.c, rice, cust.id, 5, 0, { useWallet: false })).body.data.sale; // owes 50
         await deposit(admin.c, cust.id, 0.01); // tiny: debts first → pays 0.01 of a
@@ -130,15 +130,13 @@ describe("Customer Wallet", () => {
         assert.equal(pay.status, 200, JSON.stringify(pay.body));
         acc = await account(admin.c, b.id);
         assert.deepEqual([acc.debt, acc.wallet], [35, 45]);
-        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 50, method: "cash", reason: "Wants it back" })).status, 409, "more than the wallet holds");
-        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 15, method: "cash" })).status, 400, "a reason is required");
-        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 15, method: "cash", reason: "Wants it back" })).status, 201);
+        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 50, method: "evc_plus", reason: "Wants it back" })).status, 409, "more than the wallet holds");
+        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 15, method: "evc_plus" })).status, 400, "a reason is required");
+        assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/refund`).send({ amount: 15, method: "evc_plus", reason: "Wants it back" })).status, 201);
         assert.equal((await admin.c.post(`/api/customers/${b.id}/wallet/adjust`).send({ amount: -5, reason: "Counted wrong" })).status, 201);
         const w = await wallet(admin.c, b.id);
         assert.equal(w.balance, 25);
         assert.deepEqual(w.items.slice(0, 2).map((t) => t.type), ["ADJUSTMENT", "REFUND"]);
-        const cash = (await admin.c.get("/api/cash/flow").catch(() => null))?.body?.data;
-        if (cash?.walletRefunds !== undefined) assert.equal(cash.walletRefunds, 15);
         await reconciled(admin.c);
         assert.ok(a.id);
     });
@@ -146,7 +144,7 @@ describe("Customer Wallet", () => {
     test("the same money can't be used twice — two refunds at once, only one succeeds", async () => {
         const { admin, cust } = await shop();
         await deposit(admin.c, cust.id, 60);
-        const [r1, r2] = await Promise.all([1, 2].map(() => admin.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 40, method: "cash", reason: "Closing account" })));
+        const [r1, r2] = await Promise.all([1, 2].map(() => admin.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 40, method: "evc_plus", reason: "Closing account" })));
         assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
         assert.equal((await Customer.findById(cust.id).lean()).wallet, 2000, "20.00 left, never negative");
     });
@@ -166,11 +164,11 @@ describe("Customer Wallet", () => {
         const { admin, cust } = await shop();
         await deposit(admin.c, cust.id, 50);
         const e = await makeEmployee(["customers:view", "customers:debts", "payments:receive"]);
-        assert.equal((await e.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 5, method: "cash", reason: "Asked" })).status, 403);
+        assert.equal((await e.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 5, method: "evc_plus", reason: "Asked" })).status, 403);
         assert.equal((await e.c.post(`/api/customers/${cust.id}/wallet/adjust`).send({ amount: 5, reason: "Asked" })).status, 403);
         await admin.c.put(`/api/customers/${cust.id}/rules`).send({ accountStatus: "suspended", reason: "Late payments" });
         assert.equal((await account(admin.c, cust.id)).wallet, 50);
-        assert.equal((await admin.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 50, method: "cash", reason: "Closing account" })).status, 201);
+        assert.equal((await admin.c.post(`/api/customers/${cust.id}/wallet/refund`).send({ amount: 50, method: "evc_plus", reason: "Closing account" })).status, 201);
     });
 
     test("the 014 migration moves old store credit into the wallet, once", async () => {

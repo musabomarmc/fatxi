@@ -184,7 +184,7 @@ function Sentence({ text, parts }) {
 }
 
 /** Plain sentences — "You owe $X to Name" / "Name owes you $X" — each with links to the invoices behind it. */
-function Balances() {
+export function Balances() {
     const t = useT();
     const money = useMoney();
     const { data, error, reload } = useApiQuery("/finance/balances", { staleMs: 5_000 });
@@ -324,7 +324,7 @@ function useStaffOptions() {
     return data?.items ?? [];
 }
 
-function PaymentsReport() {
+export function PaymentsReport() {
     const t = useT();
     const fmt = useFormat();
     const money = useMoney();
@@ -384,7 +384,7 @@ function PaymentsReport() {
     );
 }
 
-function SalesReport({ credit, overdue }) {
+export function SalesReport({ credit, overdue }) {
     const t = useT();
     const fmt = useFormat();
     const navigate = useNavigate();
@@ -449,7 +449,7 @@ function SalesReport({ credit, overdue }) {
     );
 }
 
-function TopDebtors() {
+export function TopDebtors() {
     const t = useT();
     const fmt = useFormat();
     const money = useMoney();
@@ -489,7 +489,7 @@ function TopDebtors() {
     );
 }
 
-function SalesSettingsCard() {
+export function SalesSettingsCard() {
     const t = useT();
     const toast = useToast();
     const settings = useSalesSettings();

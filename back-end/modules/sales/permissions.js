@@ -32,7 +32,7 @@ export const SALES_PERMISSION_GROUPS = [
             { id: "sales:deliver", label: "Tick products as taken", description: "Mark which products on a completed invoice the customer took" },
             { id: "payments:receive", label: "Receive customer payments" },
             { id: "receipts:print", label: "Print invoices & receipts" },
-            { id: "sales:return", label: "Process returns & cancel sales", description: "Take goods back, cancel a wrong sale, refund in cash or store credit" },
+            { id: "sales:return", label: "Process returns & cancel sales", description: "Take goods back, cancel a wrong sale, give the money back or store credit" },
             { id: "payments:reverse", label: "Reverse payments", description: "Correct mistakes — with a reason, recorded in the history" },
             { id: "wallet:refund", label: "Refund customer wallet money", description: "Give unused advance / wallet money back to a customer" },
             { id: "wallet:adjust", label: "Adjust customer wallets", description: "Correct a wallet balance (+ or −) with a recorded reason" },
@@ -42,4 +42,5 @@ export const SALES_PERMISSION_GROUPS = [
 ];
 
 export const SALES_GRANTABLE = SALES_PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.id));
-export const SALES_ADMIN_ONLY = ["sales:settings"];
+// Admin-only: never part of an employee's defaults. customers:discount = set a customer's discount %.
+export const SALES_ADMIN_ONLY = ["sales:settings", "customers:discount"];

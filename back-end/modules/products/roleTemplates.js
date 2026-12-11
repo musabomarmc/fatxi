@@ -37,7 +37,6 @@ const ACCOUNTING = [
     "expenses:create",
     "expenses:void",
     "cash:view",
-    "cash:register",
     "reports:finance",
     "reports:profit",
     "reports:stock",
@@ -80,7 +79,7 @@ const INVENTORY = [
 /** Built-in templates (permissions that don't exist on this server are left out when used). */
 export const BUILT_IN = [
     { builtIn: "manager", name: "Manager", description: "Runs the shop day to day: sales, customers, purchases, stock and reports. Can't manage staff or delete permanently.", permissions: [...new Set([...SALES, ...ACCOUNTING, ...INVENTORY, "sales:credit", "sales:discount", "sales:edit", "sales:return", "customers:edit", "customers:manage", "customers:restrict", "customers:portal", "customers:override", "purchases:credit", "suppliers:edit", "products:delete", "products:restore", "wallet:adjust"])] },
-    { builtIn: "accountant", name: "Accountant", description: "Money: payments, debts, expenses, the cash register and financial reports. Read-only on stock and sales.", permissions: ACCOUNTING },
+    { builtIn: "accountant", name: "Accountant", description: "Money: payments, debts, expenses and financial reports. Read-only on stock and sales.", permissions: ACCOUNTING },
     { builtIn: "inventory", name: "Inventory manager", description: "Products, packaging, stock in and out, batches and purchases from suppliers.", permissions: INVENTORY },
     { builtIn: "sales", name: "Salesperson", description: "Sells at the till, adds customers and takes payments. Sees stock but not costs.", permissions: SALES },
 ];

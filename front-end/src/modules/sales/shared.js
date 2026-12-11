@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { PAYMENT_METHODS } from "@shared/paymentMethods.js";
 import { useApiQuery } from "../../hooks/index.js";
 
 /** Shared helpers for Sales & Customers. All money maths that matters happens on the server. */
@@ -9,7 +10,7 @@ export const STATUS_TONE = { pending: "warning", cancelled: "neutral", unpaid: "
 
 export function useSalesSettings() {
     const { data } = useApiQuery("/sales/settings", { staleMs: 5 * 60_000 });
-    return data ?? { defaultDueDays: 30, paymentMethods: ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"] };
+    return data ?? { defaultDueDays: 30, paymentMethods: PAYMENT_METHODS };
 }
 
 /** Translation helper scoped to the sales namespace. */

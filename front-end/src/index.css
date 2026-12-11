@@ -166,6 +166,34 @@
     --line: oklch(0.25 0.06 272);
     --line-strong: oklch(0.33 0.07 272);
 }
+/* Partners & profit surface: deep emerald night with a gold highlight ("money shared"). Same idea as
+   .brand-panel: tokens redefined locally so everything inside renders light-on-dark in both themes. */
+.partners-panel {
+    --canvas: oklch(0.2 0.055 200);
+    --surface: oklch(0.27 0.06 198);
+    --surface-2: oklch(0.25 0.055 198);
+    --surface-3: oklch(0.31 0.065 196);
+    --elevated: oklch(0.25 0.055 198);
+    --line: oklch(0.33 0.06 196);
+    --line-strong: oklch(0.42 0.07 194);
+    --fg: oklch(0.985 0.01 180);
+    --fg-muted: oklch(0.86 0.04 185);
+    --fg-subtle: oklch(0.74 0.06 188);
+    --accent: oklch(0.85 0.15 165);
+    --accent-hover: oklch(0.9 0.14 165);
+    --accent-fg: oklch(0.22 0.06 200);
+    --accent-ink: oklch(0.88 0.14 165);
+    --ring: oklch(0.85 0.15 165 / 0.6);
+    --gold: oklch(0.86 0.14 88);
+    color-scheme: dark;
+    background-color: var(--canvas);
+    background-image:
+        radial-gradient(120% 140% at 100% 0%, oklch(0.42 0.11 175 / 0.55), transparent 55%),
+        radial-gradient(90% 120% at 0% 100%, oklch(0.36 0.09 230 / 0.5), transparent 60%),
+        linear-gradient(125deg, oklch(0.19 0.05 215), oklch(0.23 0.06 190) 55%, oklch(0.2 0.05 170));
+    color: var(--fg);
+}
+.dark .partners-panel { --canvas: oklch(0.16 0.045 200); --surface-2: oklch(0.21 0.05 198); --line: oklch(0.29 0.055 196); }
 /* The Fatxi accent in light mode is pinned to the logo's royal blue (white text stays readable). */
 :root[data-accent="fatxi"]:not(.dark) {
     --accent: oklch(0.52 0.235 268);
@@ -362,6 +390,10 @@ html[data-density="compact"] { --spacing: 0.215rem; }
     .tone-danger { --tone: oklch(0.69 0.19 22); --tone-2: oklch(0.53 0.21 25); }
     .tone-info { --tone: oklch(0.69 0.14 240); --tone-2: oklch(0.5 0.17 262); }
     .tone-purple { --tone: oklch(0.68 0.17 305); --tone-2: oklch(0.5 0.2 290); }
+    /* Partners & profit: emerald → deep teal, and gold for money taken. */
+    .tone-profit { --tone: oklch(0.8 0.15 168); --tone-2: oklch(0.52 0.11 200); }
+    .tone-gold { --tone: oklch(0.87 0.14 90); --tone-2: oklch(0.68 0.16 62); }
+    .tone-teal { --tone: oklch(0.76 0.12 200); --tone-2: oklch(0.5 0.12 225); }
     .tone-tile {
         background: linear-gradient(135deg, var(--tone), var(--tone-2));
         color: #fff;
@@ -428,9 +460,26 @@ html[data-density="compact"] { --spacing: 0.215rem; }
     0%, 100% { transform: scaleY(0.35); }
     50% { transform: scaleY(1); }
 }
+/* Draws the line in from the left, then wipes it out to the right: always moving, no pause or jump. */
 @keyframes tech-draw {
-    0% { stroke-dashoffset: 600; }
-    60%, 100% { stroke-dashoffset: 0; }
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: -1; }
+}
+/* Partners motion: profit packets running from the shop to each partner, a slowly turning orbit. */
+@keyframes tech-flow {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+@keyframes tech-spin {
+    to { transform: rotate(360deg); }
+}
+@keyframes tech-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes tech-twinkle {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
 }
 @keyframes tech-step {
     from { transform: scaleX(0); }
@@ -498,7 +547,13 @@ html[data-density="compact"] { --spacing: 0.215rem; }
     .tech-ring { animation: tech-ring 3.2s ease-out infinite; }
     /* Finance motion: chart bars breathing and a trend line drawing itself. */
     .tech-eq { transform-origin: bottom; animation: tech-eq 2.6s ease-in-out infinite; }
-    .tech-draw { stroke-dasharray: 600; animation: tech-draw 5s ease-out infinite; }
+    .tech-draw { stroke-dasharray: 1; animation: tech-draw 6s ease-in-out infinite; }
+    /* Partners motion. A packet is a short dash (pathLength=1) travelling the whole line, linear and endless. */
+    .tech-packet { stroke-dasharray: 0.08 0.92; animation: tech-flow 3.2s linear infinite; }
+    .tech-orbit { transform-box: fill-box; transform-origin: center; animation: tech-spin 60s linear infinite; }
+    .tech-orbit-rev { transform-box: fill-box; transform-origin: center; animation: tech-spin 90s linear infinite reverse; }
+    .tech-pulse { transform-box: fill-box; transform-origin: center; animation: tech-pulse 2.8s ease-in-out infinite; }
+    .tech-twinkle { animation: tech-twinkle 2.4s ease-in-out infinite; }
     .tech-step { transform-origin: left; animation: tech-step 0.9s var(--ease-out-expo) both; }
     [dir="rtl"] .tech-step { transform-origin: right; }
 

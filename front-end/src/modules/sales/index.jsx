@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { Outlet } from "react-router-dom";
-import { ClipboardList, FileText, KeyRound, LineChart, ShoppingCart, Store, UserRound, Users } from "lucide-react";
+import { ClipboardList, FileText, KeyRound, ShoppingCart, Store, UserRound, Users } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
 import { RequirePermission } from "../../features/auth/guards.jsx";
 
@@ -15,7 +15,6 @@ const CustomerPortalPage = lazy(() => import("./CustomerPortal.jsx"));
 const shop = (n) => lazy(() => import("./Shop.jsx").then((m) => ({ default: m[n] })));
 const ShopPage = shop("ShopPage");
 const MyOrdersPage = shop("MyOrdersPage");
-const FinanceReports = lazy(() => import("./Reports.jsx"));
 const cust = (n) => lazy(() => import("./Customers.jsx").then((m) => ({ default: m[n] })));
 const doc = (n) => lazy(() => import("./Documents.jsx").then((m) => ({ default: m[n] })));
 const CustomersDashboard = cust("CustomersDashboard");
@@ -64,7 +63,6 @@ export default {
                     { path: ":id", element: <ReceiptView />, handle: { crumb: "Receipt" } },
                 ],
             },
-            { path: "finance", element: <FinanceReports />, permission: "reports:finance", handle: { crumb: "Finance reports" } },
             { path: "orders", element: <OrdersPage />, permissionAny: ["sales:sell", "sales:view"], handle: { crumb: "Order requests" } },
             { path: "customer-permissions", element: <CustomerPortalPage />, permission: "customers:portal", handle: { crumb: "Customer permissions" } },
             // A signed-in customer's own invoices and statement (the server only returns their own).
@@ -86,7 +84,6 @@ export default {
         { section: "sales", to: "/customers", labelKey: "nav.customers", label: "Customers", icon: Users, permission: "customers:view" },
         { section: "sales", to: "/sales", labelKey: "nav.salesList", label: "Sales", icon: FileText, permission: "sales:view", end: true },
         { section: "sales", to: "/orders", label: "Order requests", icon: ClipboardList, permission: "sales:sell" },
-        { section: "sales", to: "/finance", labelKey: "nav.finance", label: "Finance reports", icon: LineChart, permission: "reports:finance" },
         { section: "admin", to: "/customer-permissions", label: "Customer permissions", icon: KeyRound, permission: "customers:portal" },
         // Signed-in customers (only when the store allows it).
         { section: "main", to: "/my/shop", label: "Shop", icon: Store, permission: "portal:products" },

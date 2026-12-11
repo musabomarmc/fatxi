@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
+import { DEFAULT_METHOD } from "../../../../shared/paymentMethods.js";
 import { AppError, badRequest, conflict, notFound } from "../../../utils/AppError.js";
 import { audit } from "../../../services/audit.service.js";
-import { can } from "../../../config/permissions.js";
+import { SUPER_ADMIN_ROLE, can } from "../../../config/permissions.js";
+import { isInvoiceLocked } from "../../../../shared/invoiceRules.js";
 import { COST_SCALE, PRICE_SCALE, priceFromMinor, priceInput } from "../../products/lib/money.js";
 import { displayName, ensureCounter, inTransaction, nextSequence } from "../../products/services/common.js";
 import { assertCan } from "../../products/services/authz.js";
@@ -12,6 +14,7 @@ import { isWalkInSale, isWalkingCustomer, walkingCustomer } from "./system.js";
 import { addToWallet, applyWalletToDebts, takeFromWallet } from "./wallet.service.js";
 import { phoneDigits } from "./customers.service.js";
 import { activity, debtBlocks, enforce, purchaseBlocks, recordActivity } from "./rules.service.js";
+import { discountPerUnit, discountPercentOf } from "./discount.service.js";
 
 /**
  * Selling. An invoice is PENDING when first saved (stock is held for the customer, nothing is owed
@@ -127,7 +130,7 @@ async function settleInSession(req, sale, input, session, settings, { checkPurch
                     customerName: sale.contactName || fresh?.name || sale.customerName || "Walk-in customer",
                     source: "sale",
                     amount: paid,
-                    method: input.paymentMethod ?? "cash",
+                    method: input.paymentMethod ?? DEFAULT_METHOD,
                     paidAt: new Date(),
                     reference: input.paymentReference ?? "",
                     notes: `Paid at ${label}`,
@@ -185,7 +188,7 @@ async function settleInSession(req, sale, input, session, settings, { checkPurch
             { session }
         );
         // The extra money becomes the customer's wallet balance, tied to this invoice and receipt.
-        if (toWallet > 0) await addToWallet(req, fresh, toWallet, session, { type: "OVERPAYMENT", sale: sale._id, invoiceNumber: [sale.invoiceNumber, ...others.map((o) => o.invoiceNumber)].join(", "), payment: payment._id, receiptNumber: payment.receiptNumber, method: input.paymentMethod ?? "cash" });
+        if (toWallet > 0) await addToWallet(req, fresh, toWallet, session, { type: "OVERPAYMENT", sale: sale._id, invoiceNumber: [sale.invoiceNumber, ...others.map((o) => o.invoiceNumber)].join(", "), payment: payment._id, receiptNumber: payment.receiptNumber, method: input.paymentMethod ?? DEFAULT_METHOD });
     }
 
     const now = new Date();
@@ -214,7 +217,7 @@ async function settleInSession(req, sale, input, session, settings, { checkPurch
 /* ─── Creating ───────────────────────────────────────────────────────────────────────────── */
 
 /** Price new lines from the product itself (never from the client). */
-async function priceNewLines(inputs, fieldOf) {
+async function priceNewLines(inputs, fieldOf, customer, req) {
     const out = [];
     for (const { item, index } of inputs) {
         const plan = await planOperation({ productId: item.productId, levelId: item.levelId, quantity: item.quantity }).catch((err) => {
@@ -222,9 +225,18 @@ async function priceNewLines(inputs, fieldOf) {
         });
         const unitPrice = plan.level.wholesalePrice;
         const gross = unitPrice * item.quantity;
-        const discount = priceInput(item.discount, `${fieldOf(index)}.discount`);
+        const automaticDiscount = discountPerUnit(plan.level, discountPercentOf(customer)) * item.quantity;
+        const requestedDiscount = item.discount === undefined ? undefined : priceInput(item.discount, `${fieldOf(index)}.discount`);
+        const hasManualDiscountPermission = can(req.user, "sales:discount");
+        const discount =
+            requestedDiscount === undefined || (!hasManualDiscountPermission && requestedDiscount === 0)
+                ? automaticDiscount
+                : requestedDiscount;
+        if (!hasManualDiscountPermission && discount !== automaticDiscount) {
+            await assertCan(req, ["sales:discount"], { action: "sales.discount" });
+        }
         if (discount > gross) throw badRequest("A discount can't be more than the line amount", { fields: { [`${fieldOf(index)}.discount`]: "More than the line amount" } });
-        out.push({ plan, item, index, unitPrice, discount, lineTotal: gross - discount });
+        out.push({ plan, item, index, unitPrice, discount, automaticDiscount: discount === automaticDiscount, lineTotal: gross - discount });
     }
     return out;
 }
@@ -262,12 +274,6 @@ export async function createSale(req, input) {
         if (prior) return { sale: prior, payment: await Payment.findOne({ source: "sale", "allocations.sale": prior._id }).lean(), replayed: true };
     }
 
-    const plans = await priceNewLines(input.items.map((item, index) => ({ item, index })), (i) => `items.${i}`);
-    const subtotal = plans.reduce((sum, p) => sum + p.lineTotal, 0);
-    const invoiceDiscount = priceInput(input.discount, "discount");
-    if (invoiceDiscount > subtotal) throw badRequest("The discount can't be more than the sale amount", { fields: { discount: "More than the sale amount" } });
-    if (invoiceDiscount > 0 || plans.some((p) => p.discount > 0)) await assertCan(req, ["sales:discount"], { action: "sales.discount" });
-    const total = subtotal - invoiceDiscount;
     if (complete) priceInput(input.amountPaid, "amountPaid"); // validate early
 
     let customer = null;
@@ -295,6 +301,13 @@ export async function createSale(req, input) {
 
     // Nobody chosen and nobody typed: the sale belongs to Walking Customer (paid in full).
     if (!customer && !newCustomer) customer = await walkingCustomer(req.user);
+
+    const plans = await priceNewLines(input.items.map((item, index) => ({ item, index })), (i) => `items.${i}`, customer ?? newCustomer, req);
+    const subtotal = plans.reduce((sum, p) => sum + p.lineTotal, 0);
+    const invoiceDiscount = priceInput(input.discount, "discount");
+    if (invoiceDiscount > subtotal) throw badRequest("The discount can't be more than the sale amount", { fields: { discount: "More than the sale amount" } });
+    if (invoiceDiscount > 0) await assertCan(req, ["sales:discount"], { action: "sales.discount" });
+    const total = subtotal - invoiceDiscount;
 
     // A customer whose account can't buy (pending/suspended/cancelled) gets no new invoice.
     const statusOverrides = customer ? enforce(req, customer, purchaseBlocks(customer), input.override) : [];
@@ -397,6 +410,7 @@ export async function completeSale(req, saleId, input) {
     await ensureCounter("receipt");
     const result = await inTransaction(async (session) => {
         const sale = await Sale.findById(saleId).session(session).lean();
+        if (!sale) throw notFound("Invoice not found"); // deleted meanwhile (expired pending invoice)
         return settleInSession(req, sale, input, session, settings);
     });
     await audit(req, "sales.complete", { meta: { sale: String(existing._id), invoice: existing.invoiceNumber, amount: priceFromMinor(existing.pendingAmount ?? 0), balanceDue: priceFromMinor(result.sale.balanceDue) } });
@@ -422,6 +436,9 @@ export async function editSale(req, saleId, input) {
     if (existing.status === "returned") throw conflict("Everything on this invoice was returned.");
     const wasSold = sold(existing);
     await assertCan(req, [wasSold ? "sales:edit" : "sales:sell"], { action: "sales.edit" });
+    if (isInvoiceLocked(existing.createdAt) && req.user.role !== SUPER_ADMIN_ROLE) {
+        throw new AppError(403, "INVOICE_LOCKED", "Invoices older than one month can only be changed by the super admin.");
+    }
 
     // Which existing lines are kept / changed / removed, and which lines are new.
     const kept = new Map();
@@ -464,9 +481,10 @@ export async function editSale(req, saleId, input) {
         if (qty !== line.quantity) summary.push(`${name}: ${line.quantity} → ${qty}`);
         if (discount !== line.discount) summary.push(`${name}: discount ${priceFromMinor(line.discount)} → ${priceFromMinor(discount)}`);
     }
-    const added = await priceNewLines(fresh, (n) => `items.${n}`);
+    const customer = existing.customer ? await Customer.findById(existing.customer).lean() : null;
+    const added = await priceNewLines(fresh, (n) => `items.${n}`, customer, req);
     for (const a of added) {
-        if (a.discount > 0) discountUp = true;
+        if (a.discount > 0 && !a.automaticDiscount) discountUp = true;
         summary.push(`Added ${a.item.quantity} × ${a.plan.product.productName} · ${a.plan.level.levelName}`);
     }
     const invoiceDiscount = input.discount === undefined ? existing.discount : priceInput(input.discount, "discount");
@@ -478,7 +496,7 @@ export async function editSale(req, saleId, input) {
     // More goods for a customer whose account can't buy: blocked (unless overridden with a reason).
     let editOverrides = [];
     if (existing.customer) {
-        const cust = await Customer.findById(existing.customer).lean();
+        const cust = customer;
         const grows = changes.some((c) => c.qty > c.line.quantity) || added.length > 0;
         if (cust && grows) editOverrides = enforce(req, cust, purchaseBlocks(cust), input.override, existing.invoiceNumber);
     }
@@ -497,6 +515,7 @@ export async function editSale(req, saleId, input) {
 
     const result = await inTransaction(async (session) => {
         const sale = await Sale.findById(saleId).session(session).lean();
+        if (!sale) throw notFound("Invoice not found"); // deleted meanwhile (expired pending invoice)
         if ((sale.rev ?? 0) !== (existing.rev ?? 0)) throw new AppError(409, "SALE_CHANGED", "This invoice changed while you were editing it. Reload and try again.");
         const who = sale.customer ? `Sold to ${sale.customerName}` : "Walk-in sale";
         const notes = `Invoice ${sale.invoiceNumber} changed`;
@@ -545,7 +564,7 @@ export async function editSale(req, saleId, input) {
                     let refundMethod = "none";
                     if (refundAmount > 0) {
                         refundMethod = input.refundMethod ?? (isWalkInSale(sale) ? "cash" : "store_credit");
-                        if (isWalkInSale(sale) && refundMethod !== "cash") throw badRequest("A walk-in customer can only be refunded in cash.", { fields: { refundMethod: "Cash only" } });
+                        if (isWalkInSale(sale) && refundMethod !== "cash") throw badRequest("A walk-in customer has no wallet. Give the money back.", { fields: { refundMethod: "Money back only" } });
                     }
                     next.balanceDue -= reducedDebt;
                     next.amountPaid -= refundAmount;
@@ -565,7 +584,7 @@ export async function editSale(req, saleId, input) {
                                 reducedDebt,
                                 refundAmount,
                                 refundMethod,
-                                refundPaymentMethod: refundMethod === "cash" ? input.refundPaymentMethod ?? "cash" : null,
+                                refundPaymentMethod: refundMethod === "cash" ? input.refundPaymentMethod ?? DEFAULT_METHOD : null,
                                 reason: input.note || "Invoice changed",
                                 createdBy: req.user._id,
                                 createdByName: actorName,
@@ -617,6 +636,7 @@ export async function cancelPendingSale(req, saleId, { reason }) {
     if (sold(existing)) throw conflict("This invoice is completed. Use Cancel sale (returns) instead.");
     const result = await inTransaction(async (session) => {
         const sale = await Sale.findById(saleId).session(session).lean();
+        if (!sale) throw notFound("Invoice not found"); // deleted meanwhile (expired pending invoice)
         const items = sale.items.map((it) => ({ ...it }));
         for (const it of items) {
             if (it.removed || it.quantity <= 0) continue;

@@ -163,6 +163,40 @@ export async function approveOrder(req, orderId, { items, note = "" } = {}) {
     return { order: done, sale };
 }
 
+/* ─── Requests nobody answers ──────────────────────────────────────────────────────────── */
+
+export const ORDER_ANSWER_DAYS = 7;
+export const UNANSWERED_REASON = "Not answered within 7 days";
+
+/**
+ * A request still waiting ${ORDER_ANSWER_DAYS} days after it was sent is rejected automatically: the
+ * customer is told, and every admin gets a report so they can follow up.
+ */
+export async function rejectUnansweredOrders(now = new Date()) {
+    const cutoff = new Date(now.getTime() - ORDER_ANSWER_DAYS * 86_400_000);
+    const due = await OrderRequest.find({ status: "pending", createdAt: { $lt: cutoff } }).lean();
+    if (!due.length) return { rejected: 0 };
+    const admins = (await User.find({ status: "active", role: { $in: ["super_admin", "admin"] } }).select("_id").lean()).map((u) => u._id);
+    let rejected = 0;
+    for (const o of due) {
+        // Only if it is still waiting: staff may have answered a moment ago.
+        const done = await OrderRequest.findOneAndUpdate({ _id: o._id, status: "pending" }, { $set: { status: "rejected", decidedBy: null, decidedByName: "Automatic", decidedAt: now, reason: UNANSWERED_REASON } }, { returnDocument: "after" }).lean();
+        if (!done) continue;
+        rejected++;
+        await tell(o.user, { title: `Your order ${o.orderNumber} was not accepted`, body: UNANSWERED_REASON, link: "/my/orders", level: "warning" });
+        for (const id of admins) await tell(id, { title: `Order request ${o.orderNumber} from ${o.customerName} was rejected automatically`, body: `Nobody approved or rejected it within ${ORDER_ANSWER_DAYS} days.`, link: `/orders?open=${o._id}`, level: "warning" });
+    }
+    if (rejected) logger.info(`Rejected ${rejected} order request(s) nobody answered within ${ORDER_ANSWER_DAYS} days`);
+    return { rejected };
+}
+
+/** Check hourly while the server runs. */
+export function startOrderExpiryScheduler() {
+    const tick = () => rejectUnansweredOrders().catch((err) => logger.error("Rejecting unanswered order requests failed", { err }));
+    setTimeout(tick, 30_000).unref();
+    setInterval(tick, 3_600_000).unref();
+}
+
 export async function rejectOrder(req, orderId, { reason }) {
     const o = await OrderRequest.findOneAndUpdate({ _id: orderId, status: "pending" }, { $set: { status: "rejected", decidedBy: req.user._id, decidedByName: displayName(req.user), decidedAt: new Date(), reason } }, { returnDocument: "after" }).lean();
     if (!o) throw conflict("This request was already handled.");

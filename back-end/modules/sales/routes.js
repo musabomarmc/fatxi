@@ -12,7 +12,8 @@ import { AppError, notFound } from "../../utils/AppError.js";
 import { audit } from "../../services/audit.service.js";
 import { allow, assertCan } from "../products/services/authz.js";
 import { ok } from "../products/services/common.js";
-import { Customer, LedgerEntry, PAYMENT_METHODS, Payment, Sale, SaleReturn, SalesSettings } from "./models.js";
+import { ALL_METHODS, DEFAULT_METHOD, PAYMENT_METHODS } from "../../../shared/paymentMethods.js";
+import { Customer, LedgerEntry, Payment, Sale, SaleReturn, SalesSettings } from "./models.js";
 import { guardSystemCustomer, walkingCustomer } from "./services/system.js";
 import { adjustWallet, depositToWallet, payFromWallet, refundFromWallet, toWalletTx, walletOf } from "./services/wallet.service.js";
 import { createCustomer, customerQuery, findSimilarCustomers, resetCustomerPassword, setCustomerLogin, updateCustomer } from "./services/customers.service.js";
@@ -20,7 +21,8 @@ import { User } from "../../models/user.model.js";
 import { reversePayment, receivePayment } from "./services/payments.service.js";
 import { createReturn, toReturn } from "./services/returns.service.js";
 import { balancesReport, customersSummary, debtAging, listPayments, listSales, salesTrend, statement, topDebtors } from "./services/reports.service.js";
-import { addNote, financialOverview, setDueDate, updateRules } from "./services/rules.service.js";
+import { addNote, financialOverview, setDiscount, setDueDate, updateRules } from "./services/rules.service.js";
+import { previewCustomerDiscount } from "./services/discount.service.js";
 import { cancelAgreement, listAgreements, setAgreement, toAgreement } from "./services/agreements.service.js";
 import { approveOrder, cancelMyOrder, catalog, createOrder, rejectOrder, toOrder } from "./services/orders.service.js";
 import { portalOverview, setCustomerPortal, updateStorePortal } from "./services/portal.service.js";
@@ -155,7 +157,7 @@ customersRouter.post("/:id/archive", allow("customers:manage"), validate({ param
 });
 
 /* ─── Customer wallet (advance balance) ─── */
-const walletMoney = z.object({ amount, method: z.enum(PAYMENT_METHODS).default("cash"), reference: text(80).default(""), notes: text(500).default(""), idempotencyKey: z.string().trim().regex(/^[\w-]{8,80}$/).optional() });
+const walletMoney = z.object({ amount, method: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD), reference: text(80).default(""), notes: text(500).default(""), idempotencyKey: z.string().trim().regex(/^[\w-]{8,80}$/).optional() });
 
 customersRouter.get("/:id/wallet", allow("customers:debts"), validate({ params: idParam, query: z.object(pageQuery) }), async (req, res) => {
     ok(res, await walletOf(req.valid.params.id, { page: req.valid.query.page, limit: req.valid.query.limit }));
@@ -198,6 +200,14 @@ customersRouter.put(
         }),
     }),
     async (req, res) => ok(res, { customer: toCustomer(await updateRules(req, req.valid.params.id, req.valid.body), { withMoney: seesMoney(req) }) })
+);
+
+/** Customer discount: a percentage of each product's profit margin (admins). */
+customersRouter.put(
+    "/:id/discount",
+    allow("customers:discount"),
+    validate({ params: idParam, body: z.object({ percent: z.coerce.number().min(0, "0 to 100").max(100, "0 to 100"), reason: text(300).default("") }) }),
+    async (req, res) => ok(res, { customer: toCustomer(await setDiscount(req, req.valid.params.id, req.valid.body), { withMoney: seesMoney(req) }) })
 );
 
 /** Payment agreements (promises): the active one and the history. */
@@ -282,6 +292,14 @@ salesRouter.put(
     }
 );
 
+/** The customer's discount per unit for the products on the sale screen (filled into each line's discount). */
+salesRouter.post(
+    "/customer-discount",
+    allow("sales:sell"),
+    validate({ body: z.object({ customerId: fields.objectId, items: z.array(z.object({ productId: fields.objectId, levelId: fields.objectId, quantity: z.coerce.number().int().positive().max(1_000_000).default(1) })).max(200) }) }),
+    async (req, res) => ok(res, await previewCustomerDiscount(req.valid.body))
+);
+
 salesRouter.post(
     "/",
     validate({
@@ -303,7 +321,7 @@ salesRouter.post(
             complete: z.boolean().default(true),
             override,
             amountPaid: amount.optional(),
-            paymentMethod: z.enum(PAYMENT_METHODS).default("cash"),
+            paymentMethod: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD),
             paymentReference: text(80).default(""),
             dueDate: day,
             notes: text(500).default(""),
@@ -345,7 +363,7 @@ const lineItem = z.object({
 /** Complete a pending invoice (or a pending difference after an edit): pay now and/or register as debt. */
 salesRouter.post(
     "/:id/complete",
-    validate({ params: idParam, body: z.object({ amountPaid: amount, paymentMethod: z.enum(PAYMENT_METHODS).default("cash"), paymentReference: text(80).default(""), dueDate: day, override }) }),
+    validate({ params: idParam, body: z.object({ amountPaid: amount, paymentMethod: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD), paymentReference: text(80).default(""), dueDate: day, override }) }),
     async (req, res) => {
         const { sale, payment } = await completeSale(req, req.valid.params.id, req.valid.body);
         ok(res, { sale: toSale(sale), payment: payment ? toPayment(payment) : null });
@@ -361,7 +379,7 @@ salesRouter.put(
             items: z.array(lineItem).min(1, "Add at least one product").max(200),
             discount: amount.optional(),
             refundMethod: z.enum(["cash", "store_credit"]).optional(),
-            refundPaymentMethod: z.enum(PAYMENT_METHODS).default("cash"),
+            refundPaymentMethod: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD),
             note: text(300).default(""),
             override,
         }),
@@ -406,7 +424,7 @@ salesRouter.post(
             cancel: z.boolean().default(false),
             items: z.array(z.object({ itemIndex: z.number().int().min(0).max(199), quantity: z.coerce.number().int().min(0).max(1_000_000), restock: z.boolean().default(true) })).max(200).default([]),
             refundMethod: z.enum(["cash", "store_credit"]).optional(),
-            refundPaymentMethod: z.enum(PAYMENT_METHODS).default("cash"),
+            refundPaymentMethod: z.enum(PAYMENT_METHODS).default(DEFAULT_METHOD),
             reason: z.string().trim().min(3, "Explain why").max(300),
             idempotencyKey,
         }),
@@ -449,7 +467,7 @@ paymentsRouter.post(
 paymentsRouter.get(
     "/",
     allow("reports:finance"),
-    validate({ query: z.object({ ...pageQuery, from: day, to: day, customerId: optionalId, receivedBy: optionalId, method: z.enum([...PAYMENT_METHODS, ""]).default(""), includeReversed: z.enum(["true", "false"]).default("true") }) }),
+    validate({ query: z.object({ ...pageQuery, from: day, to: day, customerId: optionalId, receivedBy: optionalId, method: z.enum([...ALL_METHODS, ""]).default(""), includeReversed: z.enum(["true", "false"]).default("true") }) }),
     async (req, res) => {
         const { page, limit, includeReversed, ...f } = req.valid.query;
         ok(res, await listPayments({ ...f, includeReversed: includeReversed === "true" }, { page, limit }));

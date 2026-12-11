@@ -159,7 +159,7 @@ export async function reversePayment(req, paymentId, reason) {
     const original = await Payment.findById(paymentId).lean();
     if (!original) throw notFound("Payment not found");
     if (original.reversedAt) throw conflict("This payment was already reversed.");
-    if (!original.customer || isWalkingCustomer(await Customer.findById(original.customer).select("systemKey").lean())) throw badRequest("A walk-in cash sale has no customer account to put the amount back on.");
+    if (!original.customer || isWalkingCustomer(await Customer.findById(original.customer).select("systemKey").lean())) throw badRequest("A walk-in sale has no customer account to put the amount back on.");
 
     const result = await inTransaction(async (session) => {
         const p = await Payment.findById(paymentId).session(session).lean();

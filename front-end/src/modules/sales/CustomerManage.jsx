@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, CalendarClock, CalendarX2, FileText, History, ShieldCheck, ShieldOff, StickyNote, UserCog, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarX2, FileText, History, Percent, ShieldCheck, ShieldOff, StickyNote, UserCog, Wallet } from "lucide-react";
 import { api, qs } from "../../lib/api.js";
 import { invalidate, useAction, useApiQuery } from "../../hooks/index.js";
 import { useAuth } from "../../providers/AuthProvider.jsx";
@@ -111,6 +111,43 @@ export function ManageCustomerDialog({ customer: c, open, onClose, onSaved }) {
 
                 <Field label={t("common.reason")} hint={needsReason ? t("account.reasonRequired") : t("account.reasonHint")} optional={!needsReason}>
                     <Textarea value={v.reason} onChange={(e) => set("reason")(e.target.value)} maxLength={300} className="min-h-14" />
+                </Field>
+            </div>
+        </Dialog>
+    );
+}
+
+export function CustomerDiscountDialog({ customer: c, open, onClose, onSaved }) {
+    const t = useT();
+    const toast = useToast();
+    const [percent, setPercent] = useState(String(c.discountPercent ?? 0));
+    const save = useAction(async () => {
+        const res = await api.put(`/customers/${c.id}/discount`, { percent: Number(percent) });
+        ["/customers"].forEach(invalidate);
+        toast.success(t("customers.discountSaved"), c.name);
+        onSaved?.(res.customer);
+        onClose();
+    });
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            icon={Percent}
+            size="sm"
+            title={t("customers.discountTitle")}
+            description={t("customers.discountHelp")}
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+                    <Button loading={save.loading} onClick={() => save.run()}>{t("common.save")}</Button>
+                </>
+            }
+        >
+            <div className="space-y-3 pb-3">
+                {save.error && <Alert tone="danger">{save.error.message}</Alert>}
+                <Field label={t("customers.discountPercent")} hint={t("customers.discountMarginHint")}>
+                    <Input type="number" inputMode="decimal" min={0} max={100} step="0.01" value={percent} onChange={(e) => setPercent(e.target.value)} />
                 </Field>
             </div>
         </Dialog>

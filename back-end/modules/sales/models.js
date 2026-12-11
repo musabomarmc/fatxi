@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { appendOnly } from "../products/models/appendOnly.js";
+import { ALL_METHODS } from "../../../shared/paymentMethods.js";
 import { PORTAL_DEFAULTS, PORTAL_KEYS } from "./portal.js";
 
 /** One Boolean per customer-portal permission. `inherit`: null = use the store-wide setting. */
@@ -51,6 +52,8 @@ const customerSchema = new mongoose.Schema(
         systemKey: { type: String, default: null },
         debtLimit: { type: Number, default: null, min: 0 }, // max total debt (minor units); null = no limit
         blockWhenOverdue: { type: Boolean, default: false }, // no NEW debt while any debt is overdue
+        // Customer discount: this % of each product's PROFIT MARGIN is taken off every line (services/discount.service.js).
+        discountPercent: { type: Number, default: 0, min: 0, max: 100 },
         // What this customer may see/do when signed in; null = the store-wide setting.
         portal: { type: new mongoose.Schema(portalShape(true), { _id: false }), default: () => ({}) },
 
@@ -165,7 +168,6 @@ saleSchema.index({ soldBy: 1, idempotencyKey: 1 }, { unique: true, partialFilter
 export const Sale = mongoose.model("sales", saleSchema);
 
 /* Payments (receipts) — every amount of money received, including cash paid at the till. */
-export const PAYMENT_METHODS = ["cash", "evc_plus", "edahab", "merchant", "somnet", "bank_transfer", "mobile_money", "other"];
 const paymentSchema = new mongoose.Schema(
     {
         receiptNumber: { type: String, required: true },
@@ -173,7 +175,7 @@ const paymentSchema = new mongoose.Schema(
         customerName: { type: String, default: "Walk-in customer" },
         source: { type: String, enum: ["sale", "payment", "deposit"], required: true }, // at the till, later, or an advance into the wallet
         amount: { type: Number, required: true, min: 1 },
-        method: { type: String, enum: PAYMENT_METHODS, required: true },
+        method: { type: String, enum: ALL_METHODS, required: true },
         paidAt: { type: Date, required: true },
         reference: { type: String, default: "" },
         notes: { type: String, default: "" },
@@ -250,7 +252,7 @@ const walletSchema = new mongoose.Schema(
         receiptNumber: { type: String, default: "" },
         returnNumber: { type: String, default: "" },
         method: { type: String, default: null }, // how money came in / went out (deposits, refunds)
-        cashOut: { type: Number, default: 0 }, // cash refunds: money leaving the till (for the cash register)
+        cashOut: { type: Number, default: 0 }, // refunds: money paid back to the customer, by any method
         reference: { type: String, default: "" },
         reason: { type: String, default: "" },
         actor: { type: ObjectId, ref: "users", required: true },
@@ -292,7 +294,7 @@ const saleReturnSchema = new mongoose.Schema(
         reducedDebt: { type: Number, default: 0, min: 0 }, // part that just cancels what was still owed
         refundAmount: { type: Number, default: 0, min: 0 }, // part already paid → given back
         refundMethod: { type: String, enum: REFUND_METHODS, default: "none" },
-        refundPaymentMethod: { type: String, default: null }, // cash / bank_transfer / mobile_money (for cash refunds)
+        refundPaymentMethod: { type: String, default: null }, // how the money was given back (refundMethod "cash" = money back, by any method)
         reason: { type: String, required: true },
         createdBy: { type: ObjectId, ref: "users", required: true },
         createdByName: { type: String, required: true },

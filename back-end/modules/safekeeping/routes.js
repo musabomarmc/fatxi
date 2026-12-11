@@ -6,7 +6,8 @@ import { allow } from "../products/services/authz.js";
 import { ok } from "../products/services/common.js";
 import { can } from "../../config/permissions.js";
 import { forbidden, notFound } from "../../utils/AppError.js";
-import { AUTH_METHODS, SK_METHODS, SK_STATUSES, SK_TYPES, SafekeepingTransaction } from "./models.js";
+import { PAYMENT_METHODS, ALL_METHODS } from "../../../shared/paymentMethods.js";
+import { AUTH_METHODS, SK_STATUSES, SK_TYPES, SafekeepingTransaction } from "./models.js";
 import {
     approveTransaction,
     closeTransaction,
@@ -75,7 +76,7 @@ router.post(
             type: z.enum(SK_TYPES.filter((t) => t !== "REVERSAL")),
             amount,
             direction: z.union([z.literal(1), z.literal(-1)]).optional(),
-            method: z.enum(SK_METHODS).optional(),
+            method: z.enum(PAYMENT_METHODS).optional(),
             depositorName: text(120).optional(),
             recipient: z.object({ name: text(120), phone: text(30).default(""), idNumber: text(60).default("") }).optional(),
             authorization: z.object({ method: z.enum(AUTH_METHODS), givenAt: z.iso.datetime().optional(), reference: text(120).default(""), note: text(500).default("") }).optional(),
@@ -102,7 +103,7 @@ router.post(
 router.get(
     "/transactions",
     allow("safekeeping:view"),
-    validate({ query: z.object({ ...pageQuery, ownerId: optionalId, type: z.enum(SK_TYPES).optional().or(z.literal("").transform(() => undefined)), status: z.enum([...SK_STATUSES, "pending"]).optional().or(z.literal("").transform(() => undefined)), method: z.enum(SK_METHODS).optional().or(z.literal("").transform(() => undefined)), by: optionalId, from: day, to: day, search: text(60).default(""), export: z.enum(["true", "false"]).default("false") }) }),
+    validate({ query: z.object({ ...pageQuery, ownerId: optionalId, type: z.enum(SK_TYPES).optional().or(z.literal("").transform(() => undefined)), status: z.enum([...SK_STATUSES, "pending"]).optional().or(z.literal("").transform(() => undefined)), method: z.enum(ALL_METHODS).optional().or(z.literal("").transform(() => undefined)), by: optionalId, from: day, to: day, search: text(60).default(""), export: z.enum(["true", "false"]).default("false") }) }),
     async (req, res) => {
         const { page, limit, export: exp, ...f } = req.valid.query;
         if (exp === "true") {

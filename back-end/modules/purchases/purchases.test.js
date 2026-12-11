@@ -55,7 +55,7 @@ describe("suppliers and purchases", () => {
         const { admin, rice, sup } = await shop();
         const a = (await buy(admin.c, rice, sup.id, 4, 10, 0)).body.data.purchase; // 40
         const b = (await buy(admin.c, rice, sup.id, 6, 10, 0)).body.data.purchase; // 60
-        const pay = await admin.c.post("/api/supplier-payments").send({ supplierId: sup.id, amount: 130, method: "cash" });
+        const pay = await admin.c.post("/api/supplier-payments").send({ supplierId: sup.id, amount: 130, method: "evc_plus" });
         assert.equal(pay.status, 201, JSON.stringify(pay.body));
         assert.deepEqual(pay.body.data.payment.allocations.map((x) => [x.purchaseNumber, x.amount]), [[a.purchaseNumber, 40], [b.purchaseNumber, 60]]);
         assert.equal(pay.body.data.payment.advanceAdded, 30);
@@ -97,7 +97,7 @@ describe("suppliers and purchases", () => {
         assert.equal(ok.status, 201, JSON.stringify(ok.body));
         const s = await supplier(clerk.c, sup.id);
         assert.equal(s.owed, undefined, "balances hidden without suppliers:debts");
-        assert.equal((await clerk.c.post("/api/supplier-payments").send({ supplierId: sup.id, amount: 5, method: "cash" })).status, 403);
+        assert.equal((await clerk.c.post("/api/supplier-payments").send({ supplierId: sup.id, amount: 5, method: "evc_plus" })).status, 403);
         assert.equal((await clerk.c.get("/api/suppliers/summary")).status, 403);
         const none = await makeEmployee(["products:view"], "Nobody");
         assert.equal((await buy(none.c, rice, sup.id, 1, 10, 10)).status, 403);

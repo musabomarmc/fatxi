@@ -7,6 +7,7 @@ import { useAuth } from "../../providers/AuthProvider.jsx";
 import { useToast } from "../../providers/ToastProvider.jsx";
 import { Avatar, Badge, Menu, MenuItem, MenuSeparator } from "../ui/index.js";
 import { tx } from "../../i18n/tx.js";
+import { roleLabel } from "../../lib/roles.js";
 
 export function UserMenu() {
     const { user, logout } = useAuth();
@@ -45,7 +46,7 @@ export function UserMenu() {
                     <p className="truncate text-sm font-semibold text-fg">{user.fullName}</p>
                     <p className="truncate text-xs text-fg-muted">{user.email}</p>
                     <Badge tone="accent" className="mt-1">
-                        {{ super_admin: "Super admin", admin: "Admin", employee: "Employee", customer: "Customer" }[user.role] ?? user.role}
+                        {roleLabel(user.role)}
                     </Badge>
                 </div>
             </div>

@@ -2,7 +2,8 @@
  * New sale (point of sale): pick the customer, add products from the grid, take payment, save as
  * pending or complete the sale. Stock and debt rules are enforced by the API.
  */
-import { useState } from "react";
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     CheckCircle2,
@@ -31,10 +32,13 @@ import {
     Select,
 } from "../../components/ui/index.js";
 import { cn } from "../../lib/utils.js";
+import { somaliNumber } from "../../lib/somaliNumber.js";
+import { useProductsMeta } from "../products/shared.js";
 import { CustomerQuickFields, useCustomerLookup } from "./components.jsx";
 import { ProductGrid } from "./ProductGrid.jsx";
 import { useOverride } from "./CustomerManage.jsx";
-import { isoDay, newIdempotencyKey, r2, useMoney, useSalesSettings, useT } from "./shared.js";
+import { amountFromMinor, amountToMinor, calculateInvoice, parseAmountMinor, parseQuantity } from "./invoiceCalculations.js";
+import { isoDay, newIdempotencyKey, useMoney, useSalesSettings, useT } from "./shared.js";
 import { tx } from "../../i18n/tx.js";
 
 let lineSeq = 0;
@@ -45,6 +49,8 @@ export default function NewSale() {
     const { can } = useAuth();
     const fmt = useFormat();
     const money = useMoney();
+    const { priceDecimals } = useProductsMeta();
+    const moneyStep = String(1 / 10 ** priceDecimals);
     const toast = useToast();
     const navigate = useNavigate();
     const [params] = useSearchParams();
@@ -55,14 +61,14 @@ export default function NewSale() {
     const [invoiceDiscount, setInvoiceDiscount] = useState("");
     const [received, setReceived] = useState("");
     const [receivedTouched, setReceivedTouched] = useState(false);
-    const [method, setMethod] = useState("cash");
+    const [method, setMethod] = useState(DEFAULT_METHOD);
     const [reference, setReference] = useState("");
     const [dueDate, setDueDate] = useState("");
-    const [notes, setNotes] = useState("");
     const [saving, setSaving] = useState(false);
     const [key, setKey] = useState(newIdempotencyKey);
     const [showCart, setShowCart] = useState(false); // mobile cart toggle
     const [keepChange, setKeepChange] = useState(true); // registered customer: change → debts, then wallet
+    const [discountPreviewError, setDiscountPreviewError] = useState("");
     const ov = useOverride();
 
     const preset = params.get("customer");
@@ -75,27 +81,101 @@ export default function NewSale() {
     const lookup = useCustomerLookup(draft, can("customers:view") && !picked);
     const customer = picked ?? lookup.exact;
     const newCustomerName = !customer && draft.name.trim().length >= 2 ? draft.name.trim() : "";
-    const clearCustomer = () => { setChosen(null); setDraft({ name: "", phone: "" }); };
+    const resetAutomaticDiscounts = () => setLines((current) => current.map((line) =>
+        line.discountAuto === false ? line : { ...line, discount: "0", discountPreviewCustomerId: undefined, discountPreviewQuantity: undefined }
+    ));
+    const clearCustomer = () => { setChosen(null); setDraft({ name: "", phone: "" }); setDiscountPreviewError(""); resetAutomaticDiscounts(); };
+    const pickCustomer = (value) => { setChosen(value); setDiscountPreviewError(""); resetAutomaticDiscounts(); };
     const [openedAt] = useState(() => Date.now());
 
+    useEffect(() => {
+        let cancelled = false;
+        const autoLines = lines.filter((line) => line.discountAuto !== false);
+        const previewLines = autoLines.filter((line) =>
+            parseQuantity(line.quantity).valid &&
+            (line.discountPreviewCustomerId !== customer.id || String(line.discountPreviewQuantity) !== String(line.quantity))
+        );
+        if (!customer?.id || !previewLines.length) return () => { cancelled = true; };
+
+        api.post("/sales/customer-discount", {
+            customerId: customer.id,
+            items: previewLines.map((line) => ({ productId: line.product.id, levelId: line.levelId, quantity: Number(line.quantity) })),
+        }).then((preview) => {
+            if (cancelled) return;
+            const amounts = new Map(preview.items.map((item) => [`${item.productId}:${item.levelId}`, String(item.amount)]));
+            const requested = new Map(previewLines.map((line) => [`${line.product.id}:${line.levelId}`, line]));
+            for (const [productKey] of requested) {
+                if (!amounts.has(productKey)) throw new Error("Customer discount preview did not include a product.");
+            }
+            setLines((current) => {
+                let changed = false;
+                const next = current.map((line) => {
+                    if (line.discountAuto === false) return line;
+                    const productKey = `${line.product.id}:${line.levelId}`;
+                    const request = requested.get(productKey);
+                    if (!request || String(line.quantity) !== String(request.quantity)) return line;
+                    const amount = amounts.get(productKey);
+                    if (line.discount === amount && line.discountPreviewCustomerId === customer.id && String(line.discountPreviewQuantity) === String(line.quantity)) return line;
+                    changed = true;
+                    return { ...line, discount: amount, discountPreviewCustomerId: customer.id, discountPreviewQuantity: line.quantity };
+                });
+                return changed ? next : current;
+            });
+            setDiscountPreviewError("");
+        }).catch((err) => {
+            if (!cancelled) setDiscountPreviewError(err.message);
+        });
+        return () => { cancelled = true; };
+    }, [customer?.id, customer?.discountPercent, lines]);
+
     const priceOf = (level) => level.wholesalePrice;
-    const rows = lines.map((l) => {
+    const calculations = calculateInvoice(lines.map((l) => {
         const level = l.product.levels.find((x) => String(x.id) === String(l.levelId)) ?? l.product.levels[0];
-        const qty = Math.max(0, Math.trunc(Number(l.quantity) || 0));
-        const gross = r2(priceOf(level) * qty);
-        const lineDiscount = Math.min(r2(l.discount), gross);
-        return { ...l, level, qty, gross, lineDiscount, lineTotal: r2(gross - lineDiscount) };
+        return { unitPrice: priceOf(level), unitCost: level.costPrice, quantity: l.quantity, discount: l.discount };
+    }), invoiceDiscount, priceDecimals);
+    const rows = lines.map((l, index) => {
+        const level = l.product.levels.find((x) => String(x.id) === String(l.levelId)) ?? l.product.levels[0];
+        const result = calculations.lines[index];
+        return {
+            ...l,
+            level,
+            qty: result.quantity,
+            quantityValid: result.quantityValid,
+            discountValid: result.discountValid,
+            gross: amountFromMinor(result.grossMinor, priceDecimals),
+            discountMinor: result.discountMinor,
+            lineDiscount: amountFromMinor(result.discountMinor, priceDecimals),
+            lineTotal: amountFromMinor(result.lineTotalMinor, priceDecimals),
+            profit: result.profitMinor === null ? null : amountFromMinor(result.profitMinor, priceDecimals),
+            costPrice: level.costPrice,
+        };
     });
-    const subtotal = r2(rows.reduce((s, r) => s + r.lineTotal, 0));
-    const discount = Math.min(r2(invoiceDiscount), subtotal);
-    const total = r2(subtotal - discount);
-    const credit = customer?.storeCredit ?? 0;
-    const creditApplied = Math.min(credit, total);
-    const dueNow = r2(total - creditApplied);
-    const receivedNum = receivedTouched ? r2(received) : dueNow;
-    const paid = Math.min(receivedNum, dueNow);
-    const changeBack = r2(Math.max(receivedNum - dueNow, 0));
-    const remaining = r2(dueNow - paid);
+    const subtotal = amountFromMinor(calculations.subtotalMinor, priceDecimals);
+    const discount = amountFromMinor(calculations.invoiceDiscountMinor, priceDecimals);
+    const totalProfit = calculations.profitMinor === null ? null : amountFromMinor(calculations.profitMinor, priceDecimals);
+    const total = amountFromMinor(calculations.totalMinor, priceDecimals);
+    const credit = amountToMinor(customer?.storeCredit ?? 0, priceDecimals);
+    const creditAppliedMinor = Math.min(credit, calculations.totalMinor);
+    const creditApplied = amountFromMinor(creditAppliedMinor, priceDecimals);
+    const dueNowMinor = calculations.totalMinor - creditAppliedMinor;
+    const dueNow = amountFromMinor(dueNowMinor, priceDecimals);
+    const receivedResult = receivedTouched ? parseAmountMinor(received, priceDecimals) : { valid: true, value: dueNowMinor };
+    const receivedNumMinor = receivedResult.valid ? receivedResult.value : 0;
+    const paidMinor = Math.min(receivedNumMinor, dueNowMinor);
+    const paid = amountFromMinor(paidMinor, priceDecimals);
+    const receivedNum = amountFromMinor(receivedNumMinor, priceDecimals);
+    // The note is always the amount received in Somali words; staff can't change it.
+    // Beyond cents the sale records the rounded amount, so the words follow that.
+    const receivedText = receivedTouched && receivedResult.valid ? received : String(receivedNum);
+    const notes = somaliNumber(receivedText);
+    const changeBack = amountFromMinor(Math.max(receivedNumMinor - dueNowMinor, 0), priceDecimals);
+    const remaining = amountFromMinor(dueNowMinor - paidMinor, priceDecimals);
+    const discountPreviewPending = Boolean(customer?.id && lines.some((line) =>
+        line.discountAuto !== false &&
+        parseQuantity(line.quantity).valid &&
+        (line.discountPreviewCustomerId !== customer.id || String(line.discountPreviewQuantity) !== String(line.quantity))
+    ));
+    const saleInvalid = !calculations.valid || discountPreviewPending;
     // A registered customer can leave the change: it pays their other debts first, the rest goes into their Customer Wallet.
     const canKeepChange = Boolean(customer && !customer.isSystem && changeBack > 0);
     const keepTheChange = canKeepChange && keepChange;
@@ -133,35 +213,15 @@ export default function NewSale() {
                           }
                         : l,
                 );
-            return [...ls, { key: ++lineSeq, product, levelId: targetLevelId, quantity: "1", discount: "" }];
+            return [...ls, { key: ++lineSeq, product, levelId: targetLevelId, quantity: "1", discount: "0", discountAuto: true }];
         });
-
-    const changePackaging = (key, newLevelId) => {
-        setLines((ls) => {
-            const current = ls.find((l) => l.key === key);
-            if (!current) return ls;
-            const targetLevelId = String(newLevelId);
-            const existing = ls.find(
-                (l) =>
-                    l.key !== key &&
-                    String(l.product.id) === String(current.product.id) &&
-                    String(l.levelId) === targetLevelId,
-            );
-            if (existing) {
-                const mergedQty = (Number(existing.quantity) || 0) + (Number(current.quantity) || 0);
-                return ls
-                    .filter((l) => l.key !== key)
-                    .map((l) => (l.key === existing.key ? { ...l, quantity: String(mergedQty) } : l));
-            }
-            return ls.map((l) => (l.key === key ? { ...l, levelId: targetLevelId } : l));
-        });
-    };
 
     const update = (k, patch) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
     const totalItems = rows.reduce((s, r) => s + r.qty, 0);
 
     /** finish = false saves a PENDING invoice: stock is held, nothing is paid or owed yet. */
     const complete = async (finish = true) => {
+        if (saleInvalid || (finish && (!receivedResult.valid || Boolean(creditProblem)))) return;
         setSaving(true);
         try {
             const res = await ov.run((override) => api.post("/sales", {
@@ -174,7 +234,7 @@ export default function NewSale() {
                         productId: r.product.id,
                         levelId: r.level.id,
                         quantity: r.qty,
-                        discount: r.lineDiscount || 0,
+                        ...(!can("sales:discount") || r.discountAuto ? {} : { discount: r.lineDiscount || 0 }),
                     })),
                 discount: discount || 0,
                 complete: finish,
@@ -183,7 +243,7 @@ export default function NewSale() {
                 paymentMethod: method,
                 paymentReference: reference,
                 dueDate: finish && remaining > 0 ? dueDate || undefined : undefined,
-                notes,
+                notes: finish ? notes : "", // pending: nothing received yet
                 idempotencyKey: key,
                 override,
             }));
@@ -235,7 +295,7 @@ export default function NewSale() {
                                         onClear={clearCustomer}
                                         draft={draft}
                                         onDraft={setDraft}
-                                        onPick={setChosen}
+                                        onPick={pickCustomer}
                                         lookup={lookup}
                                     />
                                     {customer?.isSystem && <ContactFields value={contact} onChange={setContact} nameLabel={t("quick.contactName")} phoneLabel={t("quick.contactPhone")} hint={t("quick.contactHint")} />}
@@ -326,8 +386,13 @@ export default function NewSale() {
                                                             {r.product.productName}
                                                         </p>
                                                         <p className="text-xs text-fg-muted">
-                                                            {money(priceOf(r.level))} / {r.level.levelName}
+                                                            {t("newSale.sellingPrice")}: {money(priceOf(r.level))} / {r.level.levelName}
                                                         </p>
+                                                        {Number(r.costPrice) > 0 && (
+                                                            <p className="text-xs text-fg-muted">
+                                                                {t("newSale.costPrice")}: {money(r.costPrice, { cost: true })}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <div className="flex shrink-0 items-center gap-1">
                                                         <span className="min-w-[4rem] text-right text-sm font-bold text-fg tabular">
@@ -345,19 +410,19 @@ export default function NewSale() {
                                                     </div>
                                                 </div>
 
-                                                {/* Qty + packaging + discount */}
+                                                {/* Profit + qty + discount */}
                                                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                                                    {/* Packaging selector */}
-                                                    {r.product.levels.length > 1 && (
-                                                        <Select
-                                                            aria-label={tx("Packaging")}
-                                                            value={r.levelId}
-                                                            onChange={(e) => changePackaging(r.key, e.target.value)}
-                                                            className="h-8 w-24! text-xs"
-                                                            options={[...r.product.levels]
-                                                                .reverse()
-                                                                .map((l) => ({ value: l.id, label: l.levelName }))}
-                                                        />
+                                                    {/* Profit on this line (only for people who can see costs) */}
+                                                    {r.profit !== null && (
+                                                        <span
+                                                            className={cn(
+                                                                "inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold tabular",
+                                                                r.profit < 0 ? "text-danger" : "text-success",
+                                                            )}
+                                                        >
+                                                            {r.profit < 0 ? t("newSale.loss") : t("newSale.profit")}{" "}
+                                                            {money(Math.abs(r.profit))}
+                                                        </span>
                                                     )}
 
                                                     {/* Qty stepper */}
@@ -377,11 +442,13 @@ export default function NewSale() {
                                                             type="number"
                                                             inputMode="numeric"
                                                             min={1}
+                                                            max={1_000_000}
                                                             step={1}
                                                             value={r.quantity}
                                                             onChange={(e) => update(r.key, { quantity: e.target.value })}
                                                             className="w-10 bg-transparent text-center text-sm font-semibold text-fg outline-none"
                                                             aria-label={t("newSale.quantity")}
+                                                            aria-invalid={!r.quantityValid}
                                                         />
                                                         <button
                                                             type="button"
@@ -395,30 +462,50 @@ export default function NewSale() {
                                                     </div>
 
                                                     {/* Line discount */}
-                                                    {can("sales:discount") && (
+                                                    {(can("sales:discount") || (customer && !customer.isSystem)) && (
                                                         <Input
                                                             type="number"
                                                             inputMode="decimal"
                                                             min={0}
-                                                            step="0.01"
+                                                            max={r.gross}
+                                                            step={moneyStep}
                                                             placeholder={tx("Discount")}
                                                             value={r.discount}
                                                             onChange={(e) =>
-                                                                update(r.key, { discount: e.target.value })
+                                                                update(r.key, { discount: e.target.value, discountAuto: false })
                                                             }
+                                                            readOnly={!can("sales:discount")}
                                                             className="h-8 w-24! text-xs"
                                                             aria-label={tx("Discount")}
+                                                            aria-invalid={!r.discountValid}
                                                         />
                                                     )}
                                                 </div>
+                                                {!r.quantityValid && (
+                                                    <p className="mt-1 text-xs text-danger">{t("newSale.quantityInvalid")}</p>
+                                                )}
+                                                {!r.discountValid && (
+                                                    <p className="mt-1 text-xs text-danger">{t("newSale.lineDiscountInvalid")}</p>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
                                 )}
 
                                 {/* Totals breakdown */}
+                                {discountPreviewPending && !discountPreviewError && (
+                                    <p className="text-xs text-fg-muted">{t("newSale.discountPreviewPending")}</p>
+                                )}
+                                {discountPreviewError && discountPreviewPending && <Alert tone="danger">{discountPreviewError}</Alert>}
                                 <div className="rounded-xl bg-surface/50 p-4 space-y-2.5">
                                     <SummaryRow label={t("newSale.subtotal")} value={money(subtotal)} />
+                                    {totalProfit !== null && (
+                                        <SummaryRow
+                                            label={t(totalProfit < 0 ? "newSale.totalLoss" : "newSale.totalProfit")}
+                                            value={money(Math.abs(totalProfit))}
+                                            tone={totalProfit < 0 ? "text-danger" : "text-success"}
+                                        />
+                                    )}
                                     {can("sales:discount") && (
                                         <div className="flex items-center justify-between gap-3">
                                             <span className="text-sm text-fg-muted">{t("newSale.invoiceDiscount")}</span>
@@ -426,14 +513,19 @@ export default function NewSale() {
                                                 type="number"
                                                 inputMode="decimal"
                                                 min={0}
-                                                step="0.01"
+                                                max={subtotal}
+                                                step={moneyStep}
                                                 placeholder={tx("Discount")}
                                                 value={invoiceDiscount}
                                                 onChange={(e) => setInvoiceDiscount(e.target.value)}
                                                 className="h-8 w-24! text-right text-sm"
                                                 aria-label={t("newSale.invoiceDiscount")}
+                                                aria-invalid={!calculations.invoiceDiscountValid}
                                             />
                                         </div>
+                                    )}
+                                    {!calculations.invoiceDiscountValid && can("sales:discount") && (
+                                        <p className="text-right text-xs text-danger">{t("newSale.invoiceDiscountInvalid")}</p>
                                     )}
                                     <div className="h-px bg-line" />
                                     <SummaryRow label={t("newSale.total")} value={money(total)} strong />
@@ -462,14 +554,18 @@ export default function NewSale() {
                                         type="number"
                                         inputMode="decimal"
                                         min={0}
-                                        step="0.01"
+                                        step={moneyStep}
                                         value={receivedTouched ? received : String(dueNow)}
                                         onChange={(e) => {
                                             setReceivedTouched(true);
                                             setReceived(e.target.value);
                                         }}
                                         className="h-12 text-lg font-semibold"
+                                        aria-invalid={!receivedResult.valid}
                                     />
+                                    {!receivedResult.valid && (
+                                        <p className="mt-1 text-xs text-danger">{t("newSale.amountInvalid")}</p>
+                                    )}
                                 </Field>
 
                                 {/* Pay shortcuts */}
@@ -505,15 +601,13 @@ export default function NewSale() {
                                                 }))}
                                             />
                                         </Field>
-                                        {method !== "cash" && (
-                                            <Field label={t("payment.reference")} optional>
-                                                <Input
-                                                    value={reference}
-                                                    onChange={(e) => setReference(e.target.value)}
-                                                    maxLength={80}
-                                                />
-                                            </Field>
-                                        )}
+                                        <Field label={t("payment.reference")} optional>
+                                            <Input
+                                                value={reference}
+                                                onChange={(e) => setReference(e.target.value)}
+                                                maxLength={80}
+                                            />
+                                        </Field>
                                     </div>
                                 )}
 
@@ -576,12 +670,8 @@ export default function NewSale() {
                                 )}
 
                                 {/* Notes */}
-                                <Field label={t("common.notes")} optional>
-                                    <Input
-                                        value={notes}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                        maxLength={500}
-                                    />
+                                <Field label={t("common.notes")}>
+                                    <Input value={notes} readOnly />
                                 </Field>
 
                                 {accountWarning && <Alert tone="warning">{accountWarning}</Alert>}
@@ -592,7 +682,7 @@ export default function NewSale() {
                                     size="lg"
                                     fullWidth
                                     loading={saving}
-                                    disabled={!rows.some((r) => r.qty > 0) || Boolean(creditProblem)}
+                                    disabled={!rows.some((r) => r.qty > 0) || saleInvalid || !receivedResult.valid || Boolean(creditProblem)}
                                     onClick={() => complete(true)}
                                 >
                                     <CheckCircle2 className="size-5" />
@@ -602,7 +692,7 @@ export default function NewSale() {
                                     variant="secondary"
                                     fullWidth
                                     loading={saving}
-                                    disabled={!rows.some((r) => r.qty > 0)}
+                                    disabled={!rows.some((r) => r.qty > 0) || saleInvalid}
                                     onClick={() => complete(false)}
                                 >
                                     <Clock className="size-4" />

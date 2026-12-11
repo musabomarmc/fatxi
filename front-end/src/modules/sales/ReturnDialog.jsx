@@ -1,3 +1,4 @@
+import { DEFAULT_METHOD } from "@shared/paymentMethods.js";
 import { useState } from "react";
 import { Undo2 } from "lucide-react";
 import { api } from "../../lib/api.js";
@@ -18,7 +19,7 @@ export function ReturnDialog({ sale, cancel = false, open, onClose, onDone }) {
     const remaining = (i) => i.quantity - (i.returnedQuantity ?? 0);
     const [lines, setLines] = useState(() => sale.items.map((i) => ({ quantity: cancel ? String(remaining(i)) : "", restock: true })));
     const [refundMethod, setRefundMethod] = useState(sale.customer ? "store_credit" : "cash");
-    const [payMethod, setPayMethod] = useState("cash");
+    const [payMethod, setPayMethod] = useState(DEFAULT_METHOD);
     const [reason, setReason] = useState("");
     const [key] = useState(newIdempotencyKey);
 

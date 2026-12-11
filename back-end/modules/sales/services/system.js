@@ -55,6 +55,7 @@ export function guardSystemCustomer(c, what) {
         credit: "Walking Customer always pays in full — it can't be given credit or a debt limit.",
         login: "Walking Customer is a system record — it can't have a sign-in.",
         payment: "Walking Customer has no account to pay into — walk-in sales are paid in full at the till.",
+        discount: "Walking Customer is a system record — it can't have a customer discount.",
     }[what];
     throw badRequest(text);
 }
